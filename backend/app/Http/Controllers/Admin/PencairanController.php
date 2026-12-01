@@ -50,6 +50,8 @@ class PencairanController extends Controller
         if (! $waktu) {
             return null;
         }
+        // Database menyimpan UTC; tampilkan dalam WIB.
+        $waktu = $waktu->copy()->timezone('Asia/Jakarta');
 
         return $waktu->day.' '.self::BULAN[$waktu->month - 1].' '.$waktu->year.', '.$waktu->format('H:i').' WIB';
     }
@@ -65,7 +67,7 @@ class PencairanController extends Controller
             ->get();
 
         return $list->map(function (PengajuanDana $item): array {
-            $waktu = $item->dibuat_pada;
+            $waktu = $item->dibuat_pada?->copy()->timezone('Asia/Jakarta');
             $tanggal = $waktu
                 ? $waktu->day.' '.self::BULAN[$waktu->month - 1].' '.$waktu->year
                 : '-';

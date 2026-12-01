@@ -3,10 +3,20 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\Admin\UlasanController;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class UlasanAdminTest extends TestCase
 {
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Semua halaman Admin wajib login (middleware admin.auth).
+        $this->masukSebagaiAdmin();
+    }
+
     public function test_halaman_moderasi_ulasan_tampil_dengan_menu_sidebar(): void
     {
         $response = $this->get(route('admin.ulasan'));

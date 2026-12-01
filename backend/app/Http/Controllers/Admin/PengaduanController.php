@@ -54,7 +54,7 @@ class PengaduanController extends Controller
             ->get();
 
         return $list->map(function (Pengaduan $p): array {
-            $waktu = $p->dibuat_pada;
+            $waktu = $p->dibuat_pada?->copy()->timezone('Asia/Jakarta');
             $tanggal = $waktu
                 ? $waktu->day.' '.self::BULAN[$waktu->month - 1].' '.$waktu->year
                 : '-';
