@@ -122,37 +122,74 @@ void main() {
     expect(AuthService.akun.value?.nama, 'Dina Safitri');
   });
 
-  testWidgets('Profil teknisi: data dari akun dan perubahan dikirim ke server', (
-    tester,
-  ) async {
+  testWidgets(
+    'Profil teknisi: data dari akun dan perubahan dikirim ke server',
+    (tester) async {
+      ukuranHp(tester);
+      await AuthService.login(
+        'teknisi@acare.id',
+        ServerPalsu.sandiContoh,
+        UserRole.teknisi,
+      );
+      await tester.pumpWidget(
+        const MaterialApp(home: KelolaProfilTeknisiPage()),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Rizky Pratama'), findsWidgets);
+      expect(find.text('Honda Beat'), findsOneWidget);
+
+      await tester.tap(find.text('Edit Profil'));
+      await tester.pump();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Jenis Kendaraan'),
+        'Yamaha NMAX',
+      );
+      await tester.ensureVisible(find.text('Simpan Perubahan'));
+      await tester.tap(find.text('Simpan Perubahan'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Perubahan disimpan'), findsOneWidget);
+      final t = ServerPalsu.aktif.akun[1]['teknisi'] as Map<String, dynamic>;
+      expect(t['jenis_kendaraan'], 'Yamaha NMAX');
+      expect(AuthService.akun.value?.teknisi?.jenisKendaraan, 'Yamaha NMAX');
+    },
+  );
+
+  testWidgets('Profil teknisi: rekening pencairan bisa diubah', (tester) async {
     ukuranHp(tester);
     await AuthService.login(
       'teknisi@acare.id',
       ServerPalsu.sandiContoh,
       UserRole.teknisi,
     );
-    await tester.pumpWidget(
-      const MaterialApp(home: KelolaProfilTeknisiPage()),
-    );
+    await tester.pumpWidget(const MaterialApp(home: KelolaProfilTeknisiPage()));
     await tester.pumpAndSettle();
-
-    expect(find.text('Rizky Pratama'), findsWidgets);
-    expect(find.text('Honda Beat'), findsOneWidget);
+    expect(find.text('Rekening Pencairan'), findsOneWidget);
 
     await tester.tap(find.text('Edit Profil'));
     await tester.pump();
+    final rekening = find.widgetWithText(TextFormField, 'Nomor Rekening');
+    await tester.ensureVisible(rekening);
+    await tester.enterText(rekening, '12');
+    await tester.ensureVisible(find.text('Simpan Perubahan'));
+    await tester.tap(find.text('Simpan Perubahan'));
+    await tester.pump();
+    expect(find.text('Nomor rekening tidak valid'), findsOneWidget);
+
+    await tester.enterText(rekening, '9876543210');
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'Jenis Kendaraan'),
-      'Yamaha NMAX',
+      find.widgetWithText(TextFormField, 'Bank'),
+      'Mandiri',
     );
     await tester.ensureVisible(find.text('Simpan Perubahan'));
     await tester.tap(find.text('Simpan Perubahan'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Perubahan disimpan'), findsOneWidget);
     final t = ServerPalsu.aktif.akun[1]['teknisi'] as Map<String, dynamic>;
-    expect(t['jenis_kendaraan'], 'Yamaha NMAX');
-    expect(AuthService.akun.value?.teknisi?.jenisKendaraan, 'Yamaha NMAX');
+    expect(t['no_rekening'], '9876543210');
+    expect(t['nama_bank'], 'Mandiri');
+    expect(AuthService.akun.value?.teknisi?.noRekening, '9876543210');
   });
 }
 
