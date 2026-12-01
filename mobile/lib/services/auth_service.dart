@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -6,7 +7,10 @@ import 'package:image_picker/image_picker.dart';
 import '../models/akun.dart';
 import 'alamat_service.dart';
 import 'api_client.dart';
+import 'order_service.dart';
+import 'push_service.dart';
 import 'sesi_pengguna.dart';
+import 'teknisi_service.dart';
 
 /// Peran pengguna di aplikasi ACare.
 enum UserRole {
@@ -69,6 +73,7 @@ class AuthService {
     if (await ApiClient.token() == null) return false;
     try {
       await muatUlangAkun();
+      unawaited(PushService.mulai());
       return true;
     } on ApiException catch (e) {
       if (e.tanpaKoneksi || e.status >= 500) {
@@ -101,9 +106,9 @@ class AuthService {
         'nama_perangkat': 'aplikasi-mobile',
       });
       await ApiClient.simpanToken(res['token'] as String);
-      await _simpanAkun(
-        Akun.dariJson(res['pengguna'] as Map<String, dynamic>),
-      );
+      await _simpanAkun(Akun.dariJson(res['pengguna'] as Map<String, dynamic>));
+      // Daftarkan perangkat untuk notifikasi tanpa menahan halaman.
+      unawaited(PushService.mulai());
       return const HasilMasuk(HasilLogin.berhasil);
     } on ApiException catch (e) {
       return switch (e.kode) {
@@ -165,9 +170,7 @@ class AuthService {
         'no_rekening': nomorRekening.trim(),
         'atas_nama': namaPemilik.trim(),
       },
-      berkas: {
-        for (final e in dokumen.entries) 'dokumen[${e.key}]': e.value,
-      },
+      berkas: {for (final e in dokumen.entries) 'dokumen[${e.key}]': e.value},
     );
     await SesiPengguna.simpanAkun(nama: nama, telepon: telepon, email: email);
   }
@@ -181,6 +184,9 @@ class AuthService {
     String? jenisKendaraan,
     String? platNomor,
     String? deskripsi,
+    String? namaBank,
+    String? noRekening,
+    String? atasNama,
   }) async {
     final res = await ApiClient.put('/saya', {
       'nama': ?nama?.trim(),
@@ -189,6 +195,9 @@ class AuthService {
       'jenis_kendaraan': ?jenisKendaraan?.trim(),
       'plat_nomor': ?platNomor?.trim(),
       'deskripsi': ?deskripsi?.trim(),
+      'nama_bank': ?namaBank?.trim(),
+      'no_rekening': ?noRekening?.trim(),
+      'atas_nama': ?atasNama?.trim(),
     });
     return _simpanAkun(Akun.dariJson(res['data'] as Map<String, dynamic>));
   }
@@ -220,6 +229,8 @@ class AuthService {
   /// Keluar dari perangkat ini. Data lokal tetap dihapus walau server
   /// tidak bisa dihubungi.
   static Future<void> logout() async {
+    // Lepas perangkat dari akun ini selagi token masih berlaku.
+    await PushService.berhenti();
     try {
       await ApiClient.post('/keluar');
     } on ApiException {
@@ -258,6 +269,9 @@ class AuthService {
     akun.value = null;
     // Data milik akun sebelumnya tidak boleh terlihat akun berikutnya.
     AlamatService.instance.reset();
+    OrderService.instance.reset();
+    TeknisiService.instance.reset();
+    await PushService.lupakan();
     await ApiClient.hapusToken();
     await ApiClient.penyimpanan.hapus(_kAkun);
     await SesiPengguna.keluar();

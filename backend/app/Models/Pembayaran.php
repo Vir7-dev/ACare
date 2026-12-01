@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Observers\PembayaranObserver;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Pembayaran pelanggan lewat Xendit (awal dan pelunasan). */
+#[ObservedBy(PembayaranObserver::class)]
 class Pembayaran extends Model
 {
     public const AWAL = 'awal';
@@ -31,7 +34,7 @@ class Pembayaran extends Model
 
     protected $fillable = [
         'id_pesanan', 'jenis_pembayaran', 'metode_pembayaran', 'jumlah_bayar', 'status_pembayaran',
-        'referensi_transaksi', 'url_pembayaran', 'kedaluwarsa_pada', 'waktu_pembayaran',
+        'referensi_transaksi', 'kode_bayar', 'url_pembayaran', 'kedaluwarsa_pada', 'waktu_pembayaran',
     ];
 
     protected function casts(): array

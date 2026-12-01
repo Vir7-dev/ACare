@@ -31,10 +31,20 @@ API dan panel Admin untuk aplikasi pemesanan servis AC ACare.
 | `GET/PUT /api/saya` | Data akun; ubah sebagian (teknisi juga kendaraan & deskripsi) |
 | `POST /api/saya/foto` | Foto profil (disk `public`) |
 | `PUT /api/saya/kata-sandi` | Mengeluarkan perangkat lain |
+| `PUT/DELETE /api/saya/perangkat` | Daftar / lepas token FCM perangkat (`token`); satu token milik satu akun (pindah bila akun lain masuk di HP yang sama) |
 | `GET /api/layanan` | Katalog layanan aktif + harga awal |
 | `GET/POST /api/alamat`, `PUT/DELETE /api/alamat/{id}` | Alamat tersimpan pelanggan; ubah alamat yang sudah dipakai pesanan = baris baru (id baru), yang lama di-soft-delete |
 | `GET/POST /api/pesanan`, `GET /api/pesanan/{id}` | Pesanan pelanggan; `?status=aktif\|selesai\|dibatalkan` |
 | `POST /api/pesanan/{id}/batal` | Hanya saat `mencari_teknisi`; tagihan belum dibayar → `kedaluwarsa`, sudah dibayar → `tertahan` |
+| `POST /api/pesanan/{id}/biaya` | Pelanggan `setuju` true/false atas rincian biaya teknisi |
+| `POST /api/pesanan/{id}/pembayaran/{idPembayaran}/bayar` | `metode` = channel Xendit (`QRIS`, `BNI\|BRI\|MANDIRI_VIRTUAL_ACCOUNT`, `DANA`, `SHOPEEPAY`) → `pembayaran[].instruksi` berisi kode QR / nomor VA / tautan e-wallet (berlaku 30 menit); 503 `pembayaran_belum_siap` bila kunci kosong, 502 `xendit_gagal` |
+| `POST /api/pesanan/{id}/pembayaran/{idPembayaran}/simulasi-lunas` | Hanya env `local`/`testing`: tagihan sudah dibuat di Xendit → minta Xendit simulasi bayar; belum → langsung lunas |
+| `POST /api/xendit/webhook` | Dari Xendit, wajib header `x-callback-token` = `XENDIT_WEBHOOK_TOKEN`; hanya `payment.capture` SUCCEEDED yang diproses |
+| `GET /api/pesanan/{id}/foto/{idFoto}` | Foto bukti (disk privat), untuk pelanggan pemilik & teknisinya |
+| `PUT /api/teknisi/status`, `PUT /api/teknisi/lokasi` | Online/offline (online wajib kirim lokasi), lokasi berkala |
+| `GET /api/teknisi/tawaran`, `POST /api/teknisi/tawaran/{id}/terima\|tolak` | Tawaran 30 detik ke teknisi terdekat |
+| `GET /api/teknisi/pekerjaan`, `POST /api/teknisi/pekerjaan/{id}/tiba\|pengecekan\|foto-pemeriksaan\|biaya\|tanpa-biaya\|selesai` | Langkah kerja teknisi, harus berurutan (409 bila tidak) |
+| `GET /api/teknisi/dompet`, `GET /api/teknisi/riwayat`, `POST /api/teknisi/pencairan` | Saldo (`Teknisi::saldo()`), pendapatan hari ini (WIB), rekening, riwayat pencairan; riwayat pekerjaan selesai dari `pendapatan`; pencairan `nominal` min. 50.000 dan ≤ saldo (`saldo_tidak_cukup`), butuh rekening lengkap (`rekening_belum_lengkap`), rekening disalin ke pengajuan |
 
 - Galat: `{message, kode?}`; validasi 422 `{message, errors}` berbahasa
   Indonesia (pesan di `App\Http\Requests\Api\ApiRequest`).
@@ -52,6 +62,29 @@ API dan panel Admin untuk aplikasi pemesanan servis AC ACare.
   `masih_ada_pesanan_aktif`).
 - Harga layanan satu nilai (`layanan.harga`) = biaya awal per unit; biaya
   tambahan hanya lewat rincian biaya teknisi yang disetujui pelanggan.
+- Alur pesanan ada di `App\Services\AlurPesanan`: pembayaran awal lunas →
+  ditawarkan ke teknisi terdekat (terverifikasi, online, lokasi < 30 menit,
+  radius 20 km, tidak sibuk) lewat `id_teknisi_ditawari` → terima mengisi
+  `id_teknisi`. 15 menit tanpa teknisi → batal otomatis, dana `tertahan`.
+  Biaya ditolak/lewat 5 menit → lanjut dengan biaya awal. Selesai: sisa
+  tagihan → pembayaran `pelunasan`; lunas → `selesai` + baris `pendapatan`.
+- Pembayaran lewat Xendit Payment Request API v3 (`App\Services\Xendit`,
+  `api-version: 2024-11-11`). `reference_id` = `pembayaran-{id}`, jadi
+  webhook dari payment request lama (pelanggan ganti metode) tetap dikenali.
+  Lunas hanya dari Xendit: webhook, atau cadangan saat `GET /api/pesanan/{id}`
+  menanyakan status ke Xendit (maks. tiap 5 detik per tagihan). Webhook ganda
+  aman (hanya tagihan `menunggu`/`kedaluwarsa` yang diproses). Test memakai
+  `Http::fake`, tanpa internet.
+- Notifikasi: `PesananObserver` / `PembayaranObserver` memanggil
+  `App\Services\Pemberitahu` untuk tiap perpindahan status (tawaran ke
+  teknisi, teknisi ditemukan/tiba, persetujuan biaya, pelunasan, selesai,
+  batal otomatis). Dicatat di tabel `notifikasi`, lalu dikirim lewat FCM
+  HTTP v1 (`App\Services\Fcm`, service account di `FIREBASE_CREDENTIALS`)
+  setelah transaksi selesai dan setelah respons dikirim (tanpa queue
+  worker). Token perangkat yang ditolak FCM dihapus otomatis. Test tidak
+  pernah memakai kunci asli (dikosongkan di `phpunit.xml`).
+- Batas waktu diperiksa setiap permintaan API dan oleh `pesanan:proses`
+  (scheduler tiap menit). Lokal: `php artisan schedule:work`.
 
 ## Aturan bisnis penting
 

@@ -14,6 +14,9 @@ use Illuminate\Support\Facades\Route;
 Route::get('/admin/login', [AuthController::class, 'showLogin'])->name('admin.login');
 Route::post('/admin/login', [AuthController::class, 'login'])->name('admin.login.submit');
 
+// Halaman tujuan setelah pelanggan membayar di aplikasi e-wallet (tanpa login).
+Route::view('/pembayaran/kembali', 'pembayaran-kembali')->name('pembayaran.kembali');
+
 // Semua rute admin yang wajib login
 Route::middleware('admin.auth')->group(function (): void {
     Route::post('/admin/logout', [AuthController::class, 'logout'])->name('admin.logout');

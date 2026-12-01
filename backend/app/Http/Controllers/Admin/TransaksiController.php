@@ -41,7 +41,7 @@ class TransaksiController extends Controller
             ->get();
 
         return $pesananList->map(function (Pesanan $p): array {
-            $waktu = $p->dibuat_pada ? Carbon::parse($p->dibuat_pada) : null;
+            $waktu = $p->dibuat_pada ? Carbon::parse($p->dibuat_pada)->timezone('Asia/Jakarta') : null;
             $tanggal = $waktu
                 ? $waktu->day.' '.self::BULAN[$waktu->month - 1].' '.$waktu->year
                 : '-';
@@ -97,7 +97,7 @@ class TransaksiController extends Controller
             $alamat = $p->detail_lokasi
                 ?: ($p->lokasi->alamat_lengkap ?? $p->lokasi->alamat ?? '-');
 
-            $selesaiWaktu = $p->selesai_pada ? Carbon::parse($p->selesai_pada) : null;
+            $selesaiWaktu = $p->selesai_pada ? Carbon::parse($p->selesai_pada)->timezone('Asia/Jakarta') : null;
             $diterimaWaktu = $p->diterima_pada ? Carbon::parse($p->diterima_pada) : null;
 
             return [

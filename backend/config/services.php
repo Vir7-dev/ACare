@@ -28,6 +28,21 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // Pembayaran pelanggan (Payment Request API v3). Kunci mode Test
+    // diawali xnd_development_; jangan pernah di-commit.
+    'xendit' => [
+        'secret_key' => env('XENDIT_SECRET_KEY'),
+        'webhook_token' => env('XENDIT_WEBHOOK_TOKEN'),
+        'url' => env('XENDIT_URL', 'https://api.xendit.co'),
+    ],
+
+    // Notifikasi push (FCM HTTP v1). File service account di luar git,
+    // path relatif terhadap folder backend.
+    'firebase' => [
+        'credentials' => env('FIREBASE_CREDENTIALS'),
+        'project_id' => env('FIREBASE_PROJECT_ID'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

@@ -3,14 +3,78 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\Admin\PencairanController;
+use App\Models\PengajuanDana;
+use App\Models\Pengguna;
+use App\Models\Pesanan;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
+/** Halaman Pencairan & Refund Admin (data dari tabel pengajuan_dana). */
 class PencairanRefundAdminTest extends TestCase
 {
-    /**
-     * @param  array<string, mixed>  $ubah
-     */
+    use RefreshDatabase;
+
+    private Pengguna $teknisi;
+
+    private PengajuanDana $pencairan;
+
+    private PengajuanDana $refund;
+
+    private PengajuanDana $selesai;
+
+    private PengajuanDana $ditolak;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // 03:00 UTC = 10:00 WIB.
+        $this->travelTo(Carbon::parse('2026-11-26 03:00:00', 'UTC'));
+
+        $pelanggan = Pengguna::create([
+            'nama' => 'Dina Lestari', 'email' => 'dina@contoh.id', 'no_telepon' => '081111111111',
+            'kata_sandi' => 'rahasia123', 'role' => 'pelanggan',
+        ]);
+        $lokasi = $pelanggan->lokasi()->create([
+            'label_alamat' => 'Rumah', 'alamat_lengkap' => 'Jl. Engku Putri, Batam',
+            'latitude' => 1.12, 'longitude' => 104.05,
+        ]);
+        $pesanan = Pesanan::create([
+            'id_pelanggan' => $pelanggan->id_pengguna, 'id_lokasi' => $lokasi->id_lokasi,
+            'jadwal_service' => now(), 'jenis_ac' => 'split', 'pk' => 1,
+            'status_pesanan' => Pesanan::DIBATALKAN,
+        ]);
+
+        $this->teknisi = Pengguna::create([
+            'nama' => 'Rizky Pratama', 'email' => 'rizky@contoh.id', 'no_telepon' => '082222222222',
+            'kata_sandi' => 'rahasia123', 'role' => 'teknisi',
+        ]);
+        $this->teknisi->teknisi()->create([
+            'jenis_kendaraan' => 'Honda Beat', 'plat_nomor' => 'BP 1 AA', 'nama_bank' => 'BNI',
+            'no_rekening' => '1234567890', 'atas_nama' => 'Rizky Pratama', 'status_verifikasi' => 'terverifikasi',
+        ]);
+
+        $rekening = ['nama_bank' => 'BNI', 'no_rekening' => '1234567890', 'atas_nama' => 'Rizky Pratama'];
+        $this->pencairan = PengajuanDana::create([
+            'jenis' => 'pencairan', 'id_pemohon' => $this->teknisi->id_pengguna, 'nominal' => 150000, ...$rekening,
+        ]);
+        $this->refund = PengajuanDana::create([
+            'jenis' => 'refund', 'id_pemohon' => $pelanggan->id_pengguna, 'id_pesanan' => $pesanan->id_pesanan,
+            'nominal' => 100000, 'nama_bank' => 'DANA', 'no_rekening' => '081111111111', 'atas_nama' => 'Dina Lestari',
+            'alasan' => 'Tidak ada teknisi',
+        ]);
+        $this->selesai = PengajuanDana::create([
+            'jenis' => 'pencairan', 'id_pemohon' => $this->teknisi->id_pengguna, 'nominal' => 50000,
+            'status' => 'selesai_ditransfer', 'diproses_pada' => now()->subDay(), ...$rekening,
+        ]);
+        $this->ditolak = PengajuanDana::create([
+            'jenis' => 'pencairan', 'id_pemohon' => $this->teknisi->id_pengguna, 'nominal' => 60000,
+            'status' => 'ditolak', 'alasan_penolakan' => 'Rekening salah', ...$rekening,
+        ]);
+    }
+
+    /** @param  array<string, mixed>  $ubah */
     private function kirim(array $ubah, bool $pulihkan = false): TestResponse
     {
         return $this->postJson(route('admin.pencairan.status'), [
@@ -19,119 +83,139 @@ class PencairanRefundAdminTest extends TestCase
         ]);
     }
 
+    public function test_harus_login_admin(): void
+    {
+        $this->get(route('admin.pencairan'))->assertRedirect(route('admin.login'));
+        $this->kirim(['id' => $this->pencairan->id_pengajuan, 'status' => 'Disetujui'])->assertUnauthorized();
+        $this->assertSame('menunggu', $this->pencairan->refresh()->status);
+    }
+
     public function test_halaman_tampil_dengan_lencana_pengajuan_menunggu(): void
     {
-        $response = $this->get(route('admin.pencairan'));
+        $this->masukSebagaiAdmin();
 
-        $response->assertOk();
-        $response->assertSee('Pencairan &amp; Refund', false);
-        $response->assertSee('PCR-2611001');
-        $response->assertSee('RFD-2611001');
-        $response->assertSee('title="pengajuan menunggu keputusan">5</span>', false);
+        $this->get(route('admin.pencairan'))
+            ->assertOk()
+            ->assertSee('Pencairan &amp; Refund', false)
+            ->assertSee('Rizky Pratama')
+            ->assertSee('Dina Lestari')
+            ->assertSee('title="pengajuan menunggu keputusan">2</span>', false);
     }
 
     public function test_beranda_menampilkan_banner_pengajuan_menunggu(): void
     {
+        $this->masukSebagaiAdmin();
+
         $this->get(route('admin.dashboard'))
             ->assertOk()
-            ->assertSee('5 pencairan &amp; refund menunggu', false);
+            ->assertSee('2 pencairan &amp; refund menunggu', false);
     }
 
-    public function test_nominal_pencairan_adalah_jumlah_pendapatan_pesanan(): void
+    public function test_daftar_memakai_data_database_dan_jam_wib(): void
     {
-        $daftar = array_column(PencairanController::dataDasar(), null, 'id');
+        $daftar = array_column(PencairanController::daftarPengajuan(), null, 'id');
 
-        $this->assertSame(739500, $daftar['PCR-2611001']['nominal']);
-        $this->assertSame(365500, $daftar['PCR-2611002']['nominal']);
-        $this->assertSame(100000, $daftar['RFD-2611001']['nominal']);
+        $p = $daftar[(string) $this->pencairan->id_pengajuan];
+        $this->assertSame('Pencairan', $p['jenis']);
+        $this->assertSame('Teknisi', $p['peran']);
+        $this->assertSame(150000.0, $p['nominal']);
+        $this->assertSame('Menunggu', $p['status']);
+        $this->assertSame('1234567890', $p['tujuan']['nomor']);
+        $this->assertSame('10:00 WIB', $p['jam']);
+
+        $r = $daftar[(string) $this->refund->id_pengajuan];
+        $this->assertSame('Refund', $r['jenis']);
+        $this->assertSame('Pelanggan', $r['peran']);
+        $this->assertSame('Tidak ada teknisi', $r['alasan_pengajuan']);
+        $this->assertSame('Rekening salah', $daftar[(string) $this->ditolak->id_pengajuan]['alasan']);
+        $this->assertSame(2, PencairanController::jumlahMenunggu());
     }
 
     public function test_setujui_lalu_tandai_selesai_ditransfer_butuh_referensi(): void
     {
-        $this->kirim(['id' => 'PCR-2611001', 'status' => 'Disetujui'])
-            ->assertOk()->assertJson(['ok' => true, 'menunggu' => 4]);
+        $admin = $this->masukSebagaiAdmin();
+        $id = $this->pencairan->id_pengajuan;
 
-        $sesi = ['admin_status' => ['pencairan' => [
-            'PCR-2611001' => ['status' => 'Disetujui', 'alasan' => null, 'referensi' => null, 'waktu_transfer' => null],
-        ]]];
+        $this->kirim(['id' => $id, 'status' => 'Disetujui'])
+            ->assertOk()->assertJson(['ok' => true, 'menunggu' => 1]);
+        $this->assertSame('disetujui', $this->pencairan->refresh()->status);
+        $this->assertSame($admin->id_pengguna, $this->pencairan->id_admin);
 
-        $this->withSession($sesi)
-            ->postJson(route('admin.pencairan.status'), [
-                'perubahan' => [['id' => 'PCR-2611001', 'status' => 'Selesai Ditransfer', 'referensi' => ' ']],
-            ])
-            ->assertStatus(422)
-            ->assertJson(['pesan' => 'Referensi transfer wajib diisi.']);
+        $this->kirim(['id' => $id, 'status' => 'Selesai Ditransfer', 'referensi' => ' '])
+            ->assertStatus(422)->assertJson(['pesan' => 'Referensi transfer wajib diisi.']);
 
-        $selesai = $this->withSession($sesi)
-            ->postJson(route('admin.pencairan.status'), [
-                'perubahan' => [['id' => 'PCR-2611001', 'status' => 'Selesai Ditransfer', 'referensi' => 'TF-BCA-261110-0021']],
-            ]);
-
-        $selesai->assertOk();
-        $selesai->assertJsonPath('catatan.PCR-2611001.referensi', 'TF-BCA-261110-0021');
-        $selesai->assertJsonPath('catatan.PCR-2611001.status', 'Selesai Ditransfer');
-        $this->assertStringContainsString('WIB', $selesai->json('catatan.PCR-2611001.waktu_transfer'));
+        $this->kirim(['id' => $id, 'status' => 'Selesai Ditransfer', 'referensi' => 'TF-BNI-0021'])
+            ->assertOk()
+            ->assertJsonPath("catatan.{$id}.status", 'Selesai Ditransfer')
+            ->assertJsonPath("catatan.{$id}.referensi", 'TF-BNI-0021')
+            ->assertJsonPath("catatan.{$id}.waktu_transfer", '26 Nov 2026, 10:00 WIB');
+        $this->assertSame('selesai_ditransfer', $this->pencairan->refresh()->status);
+        $this->assertNotNull($this->pencairan->diproses_pada);
     }
 
     public function test_tidak_bisa_melompat_dari_menunggu_ke_selesai_ditransfer(): void
     {
-        $this->kirim(['id' => 'PCR-2611001', 'status' => 'Selesai Ditransfer', 'referensi' => 'TF-1'])
+        $this->masukSebagaiAdmin();
+        $id = $this->pencairan->id_pengajuan;
+
+        $this->kirim(['id' => $id, 'status' => 'Selesai Ditransfer', 'referensi' => 'TF-1'])
             ->assertStatus(422)
-            ->assertJson(['pesan' => 'Pengajuan PCR-2611001 tidak bisa diubah dari Menunggu ke Selesai Ditransfer.']);
+            ->assertJson(['pesan' => "Pengajuan {$id} tidak bisa diubah dari Menunggu ke Selesai Ditransfer."]);
     }
 
     public function test_pengajuan_yang_sudah_selesai_tidak_bisa_diubah(): void
     {
-        $this->kirim(['id' => 'PCR-2610008', 'status' => 'Ditolak', 'alasan' => 'Salah'])
+        $this->masukSebagaiAdmin();
+
+        $this->kirim(['id' => $this->selesai->id_pengajuan, 'status' => 'Ditolak', 'alasan' => 'Salah'])
             ->assertStatus(422);
-        $this->kirim(['id' => 'PCR-2610003', 'status' => 'Disetujui'])
+        $this->kirim(['id' => $this->ditolak->id_pengajuan, 'status' => 'Disetujui'])
             ->assertStatus(422);
+        $this->assertSame('selesai_ditransfer', $this->selesai->refresh()->status);
     }
 
-    public function test_penolakan_wajib_disertai_alasan_dan_tersimpan(): void
+    public function test_penolakan_wajib_alasan_dan_saldo_teknisi_kembali(): void
     {
-        $this->kirim(['id' => 'RFD-2611001', 'status' => 'Ditolak', 'alasan' => ''])
-            ->assertStatus(422)
-            ->assertJson(['pesan' => 'Alasan penolakan wajib diisi.']);
+        $this->masukSebagaiAdmin();
+        $id = $this->pencairan->id_pengajuan;
+        $saldoAwal = $this->teknisi->teknisi->saldo();
 
-        $response = $this->kirim(['id' => 'RFD-2611001', 'status' => 'Ditolak', 'alasan' => 'Rekening tidak valid.']);
+        $this->kirim(['id' => $id, 'status' => 'Ditolak', 'alasan' => ''])
+            ->assertStatus(422)->assertJson(['pesan' => 'Alasan penolakan wajib diisi.']);
 
-        $response->assertOk()->assertJson(['menunggu' => 4]);
-        $response->assertSessionHas('admin_status.pencairan.RFD-2611001', [
-            'status' => 'Ditolak',
-            'alasan' => 'Rekening tidak valid.',
-            'referensi' => null,
-            'waktu_transfer' => null,
-        ]);
+        $this->kirim(['id' => $id, 'status' => 'Ditolak', 'alasan' => 'Rekening tidak valid.'])
+            ->assertOk()
+            ->assertJson(['menunggu' => 1])
+            ->assertJsonPath("catatan.{$id}.alasan", 'Rekening tidak valid.');
+
+        $this->assertSame('ditolak', $this->pencairan->refresh()->status);
+        $this->assertSame('Rekening tidak valid.', $this->pencairan->alasan_penolakan);
+        // Pencairan yang ditolak tidak lagi memotong saldo teknisi.
+        $this->assertEqualsWithDelta($saldoAwal + 150000, $this->teknisi->teknisi->saldo(), 0.001);
     }
 
     public function test_pengajuan_tidak_dikenal_dan_status_tidak_valid_ditolak(): void
     {
-        $this->kirim(['id' => 'PCR-0000000', 'status' => 'Disetujui'])->assertNotFound();
-        $this->kirim(['id' => 'PCR-2611001', 'status' => 'Dibayar'])->assertStatus(422);
+        $this->masukSebagaiAdmin();
+
+        $this->kirim(['id' => 999999, 'status' => 'Disetujui'])->assertNotFound();
+        $this->kirim(['id' => $this->pencairan->id_pengajuan, 'status' => 'Dibayar'])->assertStatus(422);
     }
 
     public function test_pulihkan_mengembalikan_status_sebelumnya(): void
     {
-        $response = $this->kirim(
-            ['id' => 'PCR-2611001', 'status' => 'Menunggu', 'alasan' => null, 'referensi' => null, 'waktu_transfer' => null],
-            pulihkan: true,
-        );
+        $this->masukSebagaiAdmin();
+        $id = $this->pencairan->id_pengajuan;
+        $this->kirim(['id' => $id, 'status' => 'Ditolak', 'alasan' => 'Keliru'])->assertOk();
 
-        $response->assertOk()->assertJson(['menunggu' => 5]);
-        $response->assertJsonPath('catatan.PCR-2611001.status', 'Menunggu');
-    }
+        $this->kirim(['id' => $id, 'status' => 'Menunggu'], pulihkan: true)
+            ->assertOk()
+            ->assertJson(['menunggu' => 2])
+            ->assertJsonPath("catatan.{$id}.status", 'Menunggu');
 
-    public function test_perubahan_session_diterapkan_ke_daftar(): void
-    {
-        $this->withSession(['admin_status' => ['pencairan' => [
-            'PCR-2611001' => ['status' => 'Disetujui', 'alasan' => null, 'referensi' => null, 'waktu_transfer' => null],
-        ]]]);
-
-        $daftar = array_column(PencairanController::daftarPengajuan(), null, 'id');
-
-        $this->assertSame('Disetujui', $daftar['PCR-2611001']['status']);
-        $this->assertSame('Menunggu', $daftar['PCR-2611002']['status']);
-        $this->assertSame(4, PencairanController::jumlahMenunggu());
+        $this->pencairan->refresh();
+        $this->assertSame('menunggu', $this->pencairan->status);
+        $this->assertNull($this->pencairan->alasan_penolakan);
+        $this->assertNull($this->pencairan->diproses_pada);
     }
 }
