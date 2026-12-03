@@ -20,7 +20,7 @@ class PesanController extends Controller
 {
     /** Status pesanan yang masih bisa menerima pesan baru. */
     public const STATUS_BISA_CHAT = [
-        Pesanan::MENUJU_LOKASI, Pesanan::TIBA, Pesanan::PENGECEKAN_AWAL,
+        Pesanan::TERJADWAL, Pesanan::MENUJU_LOKASI, Pesanan::TIBA, Pesanan::PENGECEKAN_AWAL,
         Pesanan::MENUNGGU_PERSETUJUAN_BIAYA, Pesanan::DIKERJAKAN,
         Pesanan::MENUNGGU_PEMBAYARAN,
     ];

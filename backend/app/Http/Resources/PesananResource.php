@@ -29,6 +29,16 @@ class PesananResource extends JsonResource
             'kode' => $this->kode,
             'status' => $this->status_pesanan,
             'label_status' => $this->label_status_pelanggan,
+            'jenis' => $this->jenis_pesanan ?? Pesanan::JENIS_SEKARANG,
+            // Khusus pesanan terjadwal (jadwal ulang ke teknisi yang sama).
+            'jadwal' => $this->terjadwal() ? [
+                'waktu' => $this->jadwal_service?->toIso8601String(),
+                'id_pesanan_asal' => $this->id_pesanan_asal,
+                'batas_konfirmasi' => $this->batas_konfirmasi?->toIso8601String(),
+                'batas_bayar' => $this->batas_bayar?->toIso8601String(),
+                'dikonfirmasi_pada' => $this->dikonfirmasi_pada?->toIso8601String(),
+                'perkiraan_selesai' => $this->rentangWaktu()[1]->toIso8601String(),
+            ] : null,
             'layanan' => $layanan ? [
                 'id' => $layanan->id_layanan,
                 'nama' => $layanan->nama_item,

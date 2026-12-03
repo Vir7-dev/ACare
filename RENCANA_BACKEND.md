@@ -1,9 +1,9 @@
 # Rencana Pengembangan Backend ACare
 
-Persentase = perkiraan bagian yang sudah selesai (per 3 Des 2026).
-Gambaran keseluruhan backend: sekitar 90%.
+Persentase = perkiraan bagian yang sudah selesai (per 4 Des 2026).
+Gambaran keseluruhan backend: sekitar 93%.
 
-Sudah berjalan: autentikasi (email/HP, Sanctum), profil, alamat, katalog
+Sudah berjalan: autentikasi (email + kata sandi, Sanctum), profil, alamat, katalog
 layanan, alur pesanan dan teknisi, pembayaran Xendit 2 tahap, notifikasi
 FCM, dompet dan pencairan teknisi, panel Admin.
 
@@ -14,20 +14,33 @@ FCM, dompet dan pencairan teknisi, panel Admin.
 | 6 | Chat dua arah | `GET/POST /api/pesanan/{id}/pesan`, notifikasi pesan baru; aplikasi memeriksa pesan baru tiap 3 detik | **100%** (backend + mobile) |
 | 7 | Foto kondisi AC | `POST /api/pesanan/{id}/foto-kondisi` (maks. 3), tampil di tawaran dan pekerjaan teknisi | **100%** (backend + mobile) |
 | 8 | Lacak teknisi langsung | Posisi teknisi dikirim tiap 15 detik saat menuju lokasi; rute mengikuti jalan dan estimasi waktu dari OSRM (cadangan: garis lurus) | **100%** (backend + mobile) |
-| 9 | Pesan jadwal ke teknisi yang sama | Pesanan pertama hanya "pesan sekarang"; setelah selesai, pelanggan bisa menjadwalkan servis ke teknisi itu | 0% (alur perlu disepakati) |
+| 9 | Pesan jadwal ke teknisi yang sama | Lihat aturan di bawah | **100%** (backend + mobile) |
 
-### Pertanyaan untuk tahap 9
+### Aturan tahap 9 (disepakati 3 Des 2026)
 
-1. Apakah teknisi harus menerima/menolak jadwal yang diajukan pelanggan,
-   atau langsung terjadwal?
-2. Kapan pelanggan membayar biaya awal: saat mengajukan jadwal, atau
-   setelah teknisi menyetujui?
-3. Bila teknisi menolak atau tidak menanggapi: pesanan batal (dana
-   dikembalikan/tertahan), atau ditawarkan ke teknisi lain?
-4. Seberapa jauh jadwal boleh dipilih (misal maksimal 30 hari ke depan,
-   jam operasional 08.00–20.00)?
-5. Perlu pengingat untuk teknisi dan pelanggan (misal H-1 dan 1 jam
-   sebelum)?
+- Pesanan baru selalu "pesan sekarang". Jadwal hanya dari pesanan
+  `selesai` (Riwayat "Jadwalkan", kartu "Servis Terakhir" di beranda) ke
+  teknisi yang sama: `POST /api/pesanan` dengan `id_pesanan_asal`.
+- Waktu: besok s.d. 30 hari, jam 08.00–20.00 WIB.
+- `menunggu_konfirmasi`: teknisi menjawab dalam 2 jam di tab Pesanan >
+  Terjadwal (`/api/teknisi/jadwal/{id}/terima|tolak`, tolak wajib alasan).
+  Ditolak/tidak dijawab → batal, tidak dilempar ke teknisi lain.
+- `terjadwal`: tagihan biaya awal dibuat saat diterima; pelanggan bayar
+  paling lambat 2 jam (atau 1 jam sebelum jadwal) atau batal otomatis.
+- Bentrok dihitung per pesanan: `estimasi_durasi` × unit + 60 menit cadangan
+  (+60 menit perjalanan untuk pesan sekarang), untuk pelanggan dan teknisi.
+- Pengingat H-1 dan 1 jam sebelum (dilewati bila sudah lewat), tidak dobel.
+- Hari H: teknisi "Mulai Perjalanan" mulai 2 jam sebelum jadwal → alur biasa
+  (`menuju_lokasi`). Lunas tapi tidak dimulai sampai rentang habis → batal,
+  dana `tertahan` (refund biasa).
+
+## Berikutnya (disepakati)
+
+| # | Tahap | Isi | Selesai |
+|---|---|---|---|
+| 12 | Daftar unit AC | Maks. 5 unit per pesanan, tiap unit jenis/PK/merek sendiri (kolom JSON; kolom lama = unit pertama) | 0% |
+| 13 | Kunci data profil | Email terkunci; nama teknisi terkunci; ganti rekening teknisi wajib kata sandi; ikon gembok | 0% |
+| 14 | Panduan awal & FAQ | Onboarding 3 layar, FAQ di Pusat Bantuan, teks info singkat | 0% |
 
 ## Selesai (3 Des 2026)
 

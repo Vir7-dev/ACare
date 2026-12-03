@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use App\Models\DetailPesanan;
 use App\Models\FotoBuktiPengerjaan;
 use App\Models\Pesanan;
+use App\Services\JadwalServis;
 use App\Support\Jarak;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -22,7 +23,7 @@ class PekerjaanTeknisiResource extends JsonResource
     {
         $layanan = $this->detail->firstWhere('jenis_item', DetailPesanan::JENIS_LAYANAN);
         $teknisi = $request->user()?->teknisi;
-        $tawaran = $this->status_pesanan === Pesanan::MENCARI_TEKNISI;
+        $tawaran = in_array($this->status_pesanan, [Pesanan::MENCARI_TEKNISI, Pesanan::MENUNGGU_KONFIRMASI], true);
         $km = ($teknisi?->latitude !== null && $this->lokasi)
             ? Jarak::km((float) $teknisi->latitude, (float) $teknisi->longitude,
                 (float) $this->lokasi->latitude, (float) $this->lokasi->longitude)
@@ -33,6 +34,16 @@ class PekerjaanTeknisiResource extends JsonResource
             'id' => $this->id_pesanan,
             'kode' => $this->kode,
             'status' => $this->status_pesanan,
+            'jenis' => $this->jenis_pesanan ?? Pesanan::JENIS_SEKARANG,
+            // Khusus pesanan terjadwal.
+            'jadwal' => $this->terjadwal() ? [
+                'waktu' => $this->jadwal_service?->toIso8601String(),
+                'batas_konfirmasi' => $this->batas_konfirmasi?->toIso8601String(),
+                'batas_bayar' => $this->batas_bayar?->toIso8601String(),
+                'sudah_dibayar' => $this->sudahBayarAwal(),
+                'bisa_mulai' => app(JadwalServis::class)->bisaMulai($this->resource),
+                'perkiraan_selesai' => $this->rentangWaktu()[1]->toIso8601String(),
+            ] : null,
             'layanan' => $layanan?->nama_item,
             'bisa_biaya_tambahan' => (bool) $layanan?->layanan?->bisaBiayaTambahan(),
             'jumlah_unit' => $layanan?->jumlah ?? 1,

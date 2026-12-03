@@ -56,7 +56,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Email/nomor telepon atau kata sandi salah.'),
+      find.text('Email atau kata sandi salah.'),
       findsOneWidget,
     );
     expect(await ApiClient.token(), isNull);

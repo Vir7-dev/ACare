@@ -47,10 +47,10 @@ class AutentikasiApiTest extends TestCase
         return $p;
     }
 
-    private function masuk(string $identitas, string $peran = 'pelanggan', string $sandi = 'rahasia123')
+    private function masuk(string $email, string $peran = 'pelanggan', string $sandi = 'rahasia123')
     {
         return $this->postJson('/api/masuk', [
-            'identitas' => $identitas,
+            'email' => $email,
             'kata_sandi' => $sandi,
             'peran' => $peran,
         ]);
@@ -163,7 +163,7 @@ class AutentikasiApiTest extends TestCase
 
     // ---------- Masuk ----------
 
-    public function test_masuk_dengan_email_atau_nomor_telepon(): void
+    public function test_masuk_hanya_dengan_email(): void
     {
         $this->pelanggan();
 
@@ -171,8 +171,9 @@ class AutentikasiApiTest extends TestCase
             ->assertJsonStructure(['token', 'pengguna' => ['id', 'nama', 'email', 'no_telepon', 'role']])
             ->assertJsonPath('pengguna.nama', 'Dina Safitri');
 
-        $this->masuk('+62 838 6286 5166')->assertOk();
-        $this->assertSame(2, Pengguna::first()->tokens()->count());
+        // Nomor telepon tidak bisa dipakai untuk masuk.
+        $this->masuk('+62 838 6286 5166')->assertStatus(422)->assertJsonValidationErrors('email');
+        $this->assertSame(1, Pengguna::first()->tokens()->count());
     }
 
     public function test_kata_sandi_salah_ditolak(): void
@@ -183,7 +184,7 @@ class AutentikasiApiTest extends TestCase
             ->assertUnauthorized()
             ->assertJson([
                 'kode' => 'kredensial_salah',
-                'message' => 'Email/nomor telepon atau kata sandi salah.',
+                'message' => 'Email atau kata sandi salah.',
             ]);
         $this->masuk('tidak@ada.id')->assertUnauthorized();
     }

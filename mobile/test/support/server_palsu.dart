@@ -340,6 +340,79 @@ class ServerPalsu {
       },
       'foto': p['foto'] ?? [],
       'waktu': p['waktu'],
+      'jenis': p['jenis'] ?? 'sekarang',
+      'jadwal': p['jadwal'] == null
+          ? null
+          : {
+              ...(p['jadwal'] as Map<String, dynamic>),
+              'sudah_dibayar': _awalLunas(p),
+              'bisa_mulai': p['status'] == 'terjadwal' && _awalLunas(p),
+            },
+    };
+  }
+
+  static const _statusJadwal = {'menunggu_konfirmasi', 'terjadwal'};
+
+  /// Teknisi tiruan menolak menerima jadwal karena bentrok.
+  bool bentrokSaatTerima = false;
+
+  /// Pelanggan tiruan: pengajuan jadwal ditolak server karena bentrok.
+  bool bentrokSaatAjukan = false;
+
+  bool _awalLunas(Map<String, dynamic> p) => (p['pembayaran'] as List).any(
+    (b) => b['jenis'] == 'awal' && b['status'] == 'berhasil',
+  );
+
+  /// Jadwal dari pesanan selesai Dina ke teknisi contoh (Rizky), status
+  /// [status] (`menunggu_konfirmasi` / `terjadwal`), [dibayar] bila
+  /// biaya awal sudah lunas.
+  Map<String, dynamic> buatJadwalUji({
+    String status = 'menunggu_konfirmasi',
+    bool dibayar = false,
+    String layanan = 'Cuci AC',
+    DateTime? waktu,
+  }) {
+    final l = this.layanan.firstWhere((x) => x['nama'] == layanan);
+    final p = _buatPesanan({
+      'id_layanan': l['id'],
+      'jumlah_unit': 2,
+      'jenis_ac': 'split',
+      'pk': 1,
+      'id_lokasi': 1,
+      'jadwal_service': (waktu ?? DateTime.now().add(const Duration(days: 1)))
+          .toUtc()
+          .toIso8601String(),
+    }, 1);
+    _jadikanJadwal(p, {'nama': 'Rizky Pratama'});
+    pesanan.add(p);
+    if (status == 'terjadwal') {
+      p['status'] = 'terjadwal';
+      p['pembayaran'] = [
+        {
+          'id': (p['id'] as int) * 10,
+          'jenis': 'awal',
+          'status': dibayar ? 'berhasil' : 'menunggu',
+          'jumlah': (p['biaya'] as Map)['total'],
+          'metode': dibayar ? 'QRIS' : null,
+        },
+      ];
+    }
+    return p;
+  }
+
+  void _jadikanJadwal(Map<String, dynamic> p, Object? teknisi) {
+    p['status'] = 'menunggu_konfirmasi';
+    p['jenis'] = 'terjadwal';
+    p['id_teknisi'] = _idTeknisi;
+    p['teknisi'] = teknisi;
+    p['pembayaran'] = <Map<String, dynamic>>[];
+    p['jadwal'] = {
+      'waktu': p['jadwal_service'],
+      'batas_konfirmasi': DateTime.now()
+          .add(const Duration(hours: 2))
+          .toUtc()
+          .toIso8601String(),
+      'batas_bayar': null,
     };
   }
 
@@ -415,6 +488,76 @@ class ServerPalsu {
                 .firstOrNull
           : null;
       return _json(200, {'data': p == null ? null : _jsonPekerjaan(p)});
+    }
+    if (rute == 'GET /teknisi/jadwal') {
+      final daftar = pesanan
+          .where(
+            (p) =>
+                p['id_teknisi'] == _idTeknisi &&
+                _statusJadwal.contains(p['status']),
+          )
+          .map(_jsonPekerjaan)
+          .toList();
+      return _json(200, {'data': daftar});
+    }
+    final mj = RegExp(r'^POST /teknisi/jadwal/(\d+)/(terima|tolak|mulai)$')
+        .firstMatch(rute);
+    if (mj != null) {
+      final p = pesanan
+          .where(
+            (x) =>
+                x['id'] == int.parse(mj.group(1)!) &&
+                x['id_teknisi'] == _idTeknisi,
+          )
+          .firstOrNull;
+      if (p == null) return _json(404, {'message': 'Data tidak ditemukan.'});
+      final aksi = mj.group(2)!;
+      final harus = aksi == 'mulai' ? 'terjadwal' : 'menunggu_konfirmasi';
+      if (p['status'] != harus) {
+        return _json(409, {
+          'message': 'Jadwal ini sudah tidak menunggu tindakan ini.',
+          'kode': 'status_tidak_sesuai',
+        });
+      }
+      switch (aksi) {
+        case 'terima':
+          if (bentrokSaatTerima) {
+            return _json(409, {
+              'message': 'Jadwal ini bertabrakan dengan jadwalmu yang lain.',
+              'kode': 'bentrok_jadwal',
+            });
+          }
+          p['status'] = 'terjadwal';
+          final total = (p['biaya'] as Map)['total'] as int;
+          p['pembayaran'] = [
+            {
+              'id': (p['id'] as int) * 10,
+              'jenis': 'awal',
+              'status': 'menunggu',
+              'jumlah': total,
+              'metode': null,
+            },
+          ];
+          (p['jadwal'] as Map)['batas_bayar'] = DateTime.now()
+              .add(const Duration(hours: 2))
+              .toUtc()
+              .toIso8601String();
+        case 'tolak':
+          if ('${isi['alasan'] ?? ''}'.trim().isEmpty) {
+            return _galat({'alasan': 'Tulis alasan menolak jadwal.'});
+          }
+          p['status'] = 'dibatalkan';
+          p['alasan_pembatalan'] = 'Ditolak teknisi: ${isi['alasan']}';
+        case 'mulai':
+          if (!_awalLunas(p)) {
+            return _json(409, {
+              'message': 'Jadwal belum bisa dimulai.',
+              'kode': 'belum_bisa_dimulai',
+            });
+          }
+          majukan(p['id'] as int, 'menuju_lokasi');
+      }
+      return _json(200, {'data': _jsonPekerjaan(p)});
     }
     if (rute == 'GET /teknisi/pekerjaan') {
       final p = _pekerjaanTeknisi;
@@ -881,15 +1024,14 @@ class ServerPalsu {
         });
 
       case 'POST /masuk':
-        final id = '${isi['identitas']}'.trim();
-        final kolom = id.contains('@') ? 'email' : 'no_telepon';
-        final nilai = kolom == 'email'
-            ? id.toLowerCase()
-            : normalkanTelepon(id);
-        final a = akun.where((a) => a[kolom] == nilai).firstOrNull;
+        final email = '${isi['email'] ?? ''}'.trim().toLowerCase();
+        if (!email.contains('@')) {
+          return _galat({'email': 'Format email tidak valid.'});
+        }
+        final a = akun.where((a) => a['email'] == email).firstOrNull;
         if (a == null || a['kata_sandi'] != isi['kata_sandi']) {
           return _json(401, {
-            'message': 'Email/nomor telepon atau kata sandi salah.',
+            'message': 'Email atau kata sandi salah.',
             'kode': 'kredensial_salah',
           });
         }
@@ -1235,9 +1377,34 @@ class ServerPalsu {
     }
     final milikSaya = pesanan.where((p) => p['id_pelanggan'] == saya['id']);
 
+    if (rute == 'POST /pesanan' && isi['id_pesanan_asal'] != null) {
+      final asal = milikSaya
+          .where((p) => p['id'] == isi['id_pesanan_asal'])
+          .firstOrNull;
+      if (asal == null || asal['status'] != 'selesai') {
+        return _json(409, {
+          'message':
+              'Jadwal ulang hanya dari pesanan selesai yang punya teknisi.',
+          'kode': 'tidak_bisa_dijadwalkan',
+        });
+      }
+      if (bentrokSaatAjukan) {
+        return _json(409, {
+          'message': 'Kamu sudah punya servis lain di waktu itu.',
+          'kode': 'bentrok_jadwal',
+        });
+      }
+      final baru = _buatPesanan(isi, saya['id'] as int);
+      _jadikanJadwal(baru, asal['teknisi']);
+      baru['id_pesanan_asal'] = asal['id'];
+      pesanan.add(baru);
+      return _json(201, {'data': baru});
+    }
+
     if (rute == 'POST /pesanan') {
       final aktif = milikSaya.any(
-        (p) => !['selesai', 'dibatalkan'].contains(p['status']),
+        (p) =>
+            !['selesai', 'dibatalkan', ..._statusJadwal].contains(p['status']),
       );
       if (aktif) {
         return _json(409, {
@@ -1255,7 +1422,12 @@ class ServerPalsu {
       final hasil = milikSaya
           .where(
             (p) => switch (status) {
-              'aktif' => !['selesai', 'dibatalkan'].contains(p['status']),
+              'aktif' => ![
+                'selesai',
+                'dibatalkan',
+                ..._statusJadwal,
+              ].contains(p['status']),
+              'terjadwal' => _statusJadwal.contains(p['status']),
               null => true,
               _ => p['status'] == status,
             },
@@ -1292,7 +1464,7 @@ class ServerPalsu {
       final semuaBayar = (p['pembayaran'] as List).cast<Map<String, dynamic>>();
       final idBayar = int.tryParse(cocokPesanan.group(4) ?? '');
       final bayar = idBayar == null
-          ? semuaBayar.first
+          ? semuaBayar.firstOrNull ?? <String, dynamic>{'status': 'menunggu'}
           : semuaBayar.firstWhere((b) => b['id'] == idBayar);
 
       if (aksi == 'biaya') {
@@ -1313,7 +1485,7 @@ class ServerPalsu {
         }
         majukan(id, 'dikerjakan');
       } else if (aksi == 'batal') {
-        if (p['status'] != 'mencari_teknisi') {
+        if (!['mencari_teknisi', ..._statusJadwal].contains(p['status'])) {
           return _json(422, {
             'message':
                 'Pesanan tidak bisa dibatalkan karena teknisi sudah ditemukan.',

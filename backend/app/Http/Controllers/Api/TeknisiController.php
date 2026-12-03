@@ -10,6 +10,7 @@ use App\Models\FotoBuktiPengerjaan;
 use App\Models\Pesanan;
 use App\Models\Teknisi;
 use App\Services\AlurPesanan;
+use App\Services\JadwalServis;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -25,7 +26,7 @@ class TeknisiController extends Controller
 {
     private const RELASI = ['detail.layanan', 'lokasi', 'pelanggan', 'fotoBukti'];
 
-    public function __construct(private AlurPesanan $alur) {}
+    public function __construct(private AlurPesanan $alur, private JadwalServis $jadwal) {}
 
     // ---------- Status & lokasi ----------
 
@@ -192,6 +193,58 @@ class TeknisiController extends Controller
     }
 
     // ---------- Bantuan ----------
+
+    // ---------- Pesanan terjadwal ----------
+
+    /** Permintaan jadwal (menunggu jawaban) dan jadwal mendatang, terdekat dulu. */
+    public function jadwal(Request $request): JsonResponse
+    {
+        $teknisi = $this->teknisi($request);
+        $daftar = Pesanan::query()->where('id_teknisi', $teknisi->id_pengguna)->akanDatang()->get();
+        $daftar->each(fn (Pesanan $p) => $this->alur->perbarui($p));
+
+        $daftar = Pesanan::query()->where('id_teknisi', $teknisi->id_pengguna)->akanDatang()
+            ->orderBy('jadwal_service')->with(self::RELASI)->get();
+
+        return response()->json(['data' => PekerjaanTeknisiResource::collection($daftar)]);
+    }
+
+    public function terimaJadwal(Request $request, int $id): JsonResponse|PekerjaanTeknisiResource
+    {
+        return $this->aksiJadwal($request, $id, fn (Pesanan $p, Teknisi $t) => $this->jadwal->terima($p, $t));
+    }
+
+    public function tolakJadwal(Request $request, int $id): JsonResponse|PekerjaanTeknisiResource
+    {
+        $data = $request->validate(
+            ['alasan' => ['required', 'string', 'max:200']],
+            ['alasan.required' => 'Tulis alasan menolak jadwal.'],
+        );
+
+        return $this->aksiJadwal($request, $id, fn (Pesanan $p, Teknisi $t) => $this->jadwal->tolak($p, $t, trim($data['alasan'])));
+    }
+
+    /** Hari H: teknisi berangkat, pesanan lanjut seperti pesanan biasa. */
+    public function mulaiJadwal(Request $request, int $id): JsonResponse|PekerjaanTeknisiResource
+    {
+        return $this->aksiJadwal($request, $id, fn (Pesanan $p, Teknisi $t) => $this->jadwal->mulai($p, $t));
+    }
+
+    private function aksiJadwal(Request $request, int $id, callable $aksi): JsonResponse|PekerjaanTeknisiResource
+    {
+        $teknisi = $this->teknisi($request);
+        $pesanan = Pesanan::query()->where('id_teknisi', $teknisi->id_pengguna)
+            ->where('jenis_pesanan', Pesanan::JENIS_TERJADWAL)->whereKey($id)->firstOrFail();
+        $this->alur->perbarui($pesanan);
+
+        if ($galat = $aksi($pesanan->refresh(), $teknisi)) {
+            [$status, $kode, $pesan] = $galat;
+
+            return response()->json(['message' => $pesan, 'kode' => $kode], $status);
+        }
+
+        return new PekerjaanTeknisiResource($pesanan->refresh()->load(self::RELASI));
+    }
 
     private function teknisi(Request $request): Teknisi
     {

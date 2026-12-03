@@ -56,7 +56,6 @@ abstract class ApiRequest extends FormRequest
             'email' => 'email',
             'no_telepon' => 'nomor telepon',
             'kata_sandi' => 'kata sandi',
-            'identitas' => 'email atau nomor telepon',
             'peran' => 'peran',
             'jenis_kendaraan' => 'jenis kendaraan',
             'plat_nomor' => 'plat nomor',

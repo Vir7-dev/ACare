@@ -162,6 +162,50 @@ class TawaranPesanan {
   }
 }
 
+/// Jadwal servis dari pelanggan lama (pesanan terjadwal): menunggu
+/// jawaban teknisi atau sudah diterima dan menunggu hari H.
+class JadwalTeknisi {
+  final TawaranPesanan pesanan;
+
+  /// `menunggu_konfirmasi` atau `terjadwal`.
+  final String status;
+  final DateTime waktu;
+  final DateTime? batasKonfirmasi;
+  final DateTime? batasBayar;
+  final DateTime? perkiraanSelesai;
+  final bool sudahDibayar;
+  final bool bisaMulai;
+
+  const JadwalTeknisi({
+    required this.pesanan,
+    required this.status,
+    required this.waktu,
+    this.batasKonfirmasi,
+    this.batasBayar,
+    this.perkiraanSelesai,
+    this.sudahDibayar = false,
+    this.bisaMulai = false,
+  });
+
+  factory JadwalTeknisi.dariJson(Map<String, dynamic> j) {
+    final jd = j['jadwal'] as Map<String, dynamic>? ?? const {};
+    DateTime? w(Object? s) =>
+        s is String ? DateTime.tryParse(s)?.toLocal() : null;
+    return JadwalTeknisi(
+      pesanan: TawaranPesanan.dariJson(j),
+      status: j['status'] as String? ?? '',
+      waktu: w(jd['waktu']) ?? DateTime.now(),
+      batasKonfirmasi: w(jd['batas_konfirmasi']),
+      batasBayar: w(jd['batas_bayar']),
+      perkiraanSelesai: w(jd['perkiraan_selesai']),
+      sudahDibayar: jd['sudah_dibayar'] == true,
+      bisaMulai: jd['bisa_mulai'] == true,
+    );
+  }
+
+  bool get menungguJawaban => status == 'menunggu_konfirmasi';
+}
+
 /// Pesanan yang sedang dikerjakan teknisi.
 class PekerjaanTeknisi {
   final TawaranPesanan pesanan;
@@ -385,6 +429,9 @@ class TeknisiService {
   final ValueNotifier<TawaranPesanan?> tawaran = ValueNotifier(null);
   final ValueNotifier<PekerjaanTeknisi?> pekerjaan = ValueNotifier(null);
 
+  /// Jadwal mendatang: permintaan baru dan jadwal yang sudah diterima.
+  final ValueNotifier<List<JadwalTeknisi>> jadwal = ValueNotifier(const []);
+
   /// Pekerjaan selesai (dari server, terbaru dulu).
   final ValueNotifier<List<RiwayatLayanan>> riwayat = ValueNotifier(const []);
 
@@ -418,6 +465,7 @@ class TeknisiService {
   Future<void> muat() async {
     if (await ApiClient.token() == null) return;
     unawaited(muatDompet());
+    unawaited(muatJadwal());
     await _periksa();
     if (pekerjaan.value != null) {
       online.value = true;
@@ -707,6 +755,60 @@ class TeknisiService {
     }
   }
 
+  /// Muat jadwal mendatang. Gagal = data lama tetap tampil.
+  Future<void> muatJadwal() async {
+    try {
+      final res = await ApiClient.get('/teknisi/jadwal');
+      jadwal.value = [
+        for (final j in (res['data'] as List? ?? const []))
+          JadwalTeknisi.dariJson(j as Map<String, dynamic>),
+      ];
+    } on ApiException catch (e) {
+      debugPrint('Jadwal gagal dimuat: ${e.pesan}');
+    }
+  }
+
+  /// Terima permintaan jadwal. Mengembalikan pesan galat atau `null`.
+  Future<String?> terimaJadwal(int id) => _aksiJadwal(id, 'terima');
+
+  /// Tolak permintaan jadwal dengan [alasan] (dikirim ke pelanggan).
+  Future<String?> tolakJadwal(int id, String alasan) =>
+      _aksiJadwal(id, 'tolak', {'alasan': alasan.trim()});
+
+  /// Hari H: berangkat ke pelanggan. Pesanan menjadi pekerjaan aktif dan
+  /// posisi mulai dikirim agar pelanggan bisa melacak.
+  Future<String?> mulaiJadwal(int id) async {
+    try {
+      final res = await ApiClient.post('/teknisi/jadwal/$id/mulai');
+      pekerjaan.value = PekerjaanTeknisi.dariJson(
+        res['data'] as Map<String, dynamic>,
+      );
+    } on ApiException catch (e) {
+      return e.pesan;
+    }
+    jadwal.value = jadwal.value.where((j) => j.pesanan.id != id).toList();
+    online.value = true;
+    _putaranLokasi = null;
+    _mulaiPeriksa();
+    unawaited(_kirimLokasi());
+    return null;
+  }
+
+  Future<String?> _aksiJadwal(
+    int id,
+    String aksi, [
+    Map<String, dynamic>? isi,
+  ]) async {
+    try {
+      await ApiClient.post('/teknisi/jadwal/$id/$aksi', isi);
+    } on ApiException catch (e) {
+      await muatJadwal();
+      return e.pesan;
+    }
+    await muatJadwal();
+    return null;
+  }
+
   /// Kembalikan ke kondisi awal (dipakai test dan saat keluar akun).
   void reset() {
     _berhentiPeriksa();
@@ -716,6 +818,7 @@ class TeknisiService {
     tawaran.value = null;
     pekerjaan.value = null;
     riwayat.value = const [];
+    jadwal.value = const [];
     dompet.value = null;
     pencairan.value = const [];
   }

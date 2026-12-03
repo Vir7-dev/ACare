@@ -61,10 +61,7 @@ void main() {
     // Validasi tampil saat mengetik, tombol aktif setelah form valid.
     await tester.enterText(find.byType(TextFormField).at(0), 'bukan email');
     await tester.pump();
-    expect(
-      find.text('Masukkan email atau nomor telepon yang valid'),
-      findsOneWidget,
-    );
+    expect(find.text('Masukkan email yang valid'), findsOneWidget);
     expect(tombol().onPressed, isNull);
     await tester.enterText(find.byType(TextFormField).at(0), 'dina@gmail.com');
     await tester.enterText(find.byType(TextFormField).at(1), 'rahasia123');

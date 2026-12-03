@@ -63,6 +63,16 @@ class PesananPelanggan {
   final int? id;
   final String? kode;
 
+  /// `sekarang` atau `terjadwal` (jadwal ulang ke teknisi yang sama).
+  final String jenis;
+
+  /// Batas teknisi menjawab / pelanggan membayar (pesanan terjadwal).
+  final DateTime? batasKonfirmasi;
+  final DateTime? batasBayar;
+
+  /// Status tagihan biaya awal di server, misal `menunggu` / `berhasil`.
+  final String? statusPembayaranAwal;
+
   /// Id alamat tersimpan (tabel `lokasi`) yang dipakai pesanan.
   final int? idLokasi;
 
@@ -135,6 +145,10 @@ class PesananPelanggan {
   const PesananPelanggan({
     this.id,
     this.kode,
+    this.jenis = 'sekarang',
+    this.batasKonfirmasi,
+    this.batasBayar,
+    this.statusPembayaranAwal,
     this.idLokasi,
     this.idPembayaranAwal,
     this.statusServer,
@@ -199,6 +213,10 @@ class PesananPelanggan {
     return PesananPelanggan(
       id: j['id'] as int?,
       kode: j['kode'] as String?,
+      jenis: j['jenis'] as String? ?? 'sekarang',
+      batasKonfirmasi: _waktu((j['jadwal'] as Map?)?['batas_konfirmasi']),
+      batasBayar: _waktu((j['jadwal'] as Map?)?['batas_bayar']),
+      statusPembayaranAwal: awal?['status'] as String?,
       idLokasi: alamat?['id'] as int?,
       idPembayaranAwal: awal?['id'] as int?,
       statusServer: j['status'] as String?,
@@ -259,6 +277,46 @@ class PesananPelanggan {
       },
     );
   }
+
+  static DateTime? _waktu(Object? s) =>
+      s is String ? DateTime.tryParse(s)?.toLocal() : null;
+
+  bool get terjadwal => jenis == 'terjadwal';
+
+  /// Jadwal yang belum dimulai teknisi (menunggu konfirmasi / terjadwal).
+  bool get belumDimulai =>
+      statusServer == 'menunggu_konfirmasi' || statusServer == 'terjadwal';
+
+  /// Data ringkas untuk form jadwal ulang dari pesanan selesai ini.
+  Pesanan get sebagaiRiwayat => Pesanan(
+    id: id,
+    kode: '#${kode ?? ''}',
+    tanggal: waktu['selesai'] ?? jadwal,
+    namaLayanan: layanan.nama,
+    detailUnit: ringkasanUnit,
+    namaTeknisi: namaTeknisi ?? '-',
+    totalBiaya: biayaAwal + jumlahPelunasan,
+    status: StatusPesanan.selesai,
+    idLokasi: idLokasi,
+    jenisAc: jenisAc.name,
+    pk: pk,
+    merek: merek,
+    jumlahUnit: jumlahUnit,
+  );
+
+  /// Pesanan terjadwal yang sudah diterima teknisi tapi belum dibayar.
+  bool get awalLunas => statusPembayaranAwal == 'berhasil';
+
+  bool get perluBayarJadwal =>
+      statusServer == 'terjadwal' && !awalLunas && idPembayaranAwal != null;
+
+  /// Label status jadwal untuk pelanggan.
+  String get labelJadwal => switch (statusServer) {
+    'menunggu_konfirmasi' => 'Menunggu konfirmasi teknisi',
+    'terjadwal' when !awalLunas => 'Menunggu pembayaran',
+    'terjadwal' => 'Terjadwal',
+    _ => status.label,
+  };
 
   static LatLng? _titik(Object? j) {
     if (j is! Map) return null;
@@ -440,6 +498,7 @@ class OrderService {
       servisTerakhir.value = s.isEmpty
           ? null
           : PesananPelanggan.dariJson(s.first as Map<String, dynamic>);
+      await muatJadwal();
     } on ApiException {
       // Tetap tampilkan data terakhir.
     }
@@ -457,6 +516,73 @@ class OrderService {
       hasil.add(p);
     }
     return hasil;
+  }
+
+  /// Ajukan jadwal servis ke teknisi dari pesanan [asal] yang sudah selesai.
+  /// Melempar [ApiException] bila ditolak (bentrok, di luar jam, dll).
+  Future<PesananPelanggan> ajukanJadwal({
+    required int idPesananAsal,
+    required Layanan layanan,
+    required int jumlahUnit,
+    required String jenisAc,
+    required double pk,
+    String? merek,
+    required int idLokasi,
+    String detailAlamat = '',
+    required DateTime waktu,
+    String? catatan,
+    Map<String, Object> detailLayanan = const {},
+  }) async {
+    var idLayanan = layanan.id;
+    if (idLayanan == null) {
+      await LayananService.instance.muat();
+      idLayanan = daftarLayanan
+          .where((l) => l.nama == layanan.nama)
+          .firstOrNull
+          ?.id;
+    }
+    final res = await ApiClient.post('/pesanan', {
+      'id_pesanan_asal': idPesananAsal,
+      'id_layanan': idLayanan,
+      'jumlah_unit': jumlahUnit,
+      'jenis_ac': jenisAc,
+      'pk': pk,
+      if (merek != null && merek.trim().isNotEmpty) 'merek': merek.trim(),
+      'id_lokasi': idLokasi,
+      if (detailAlamat.trim().isNotEmpty) 'detail_lokasi': detailAlamat.trim(),
+      'jadwal_service': waktu.toUtc().toIso8601String(),
+      if (catatan != null && catatan.trim().isNotEmpty)
+        'catatan': catatan.trim(),
+      if (detailLayanan.isNotEmpty) 'detail_layanan': detailLayanan,
+    });
+    final p = PesananPelanggan.dariJson(res['data'] as Map<String, dynamic>);
+    jadwal.value = [...jadwal.value, p];
+    return p;
+  }
+
+  /// Jadwal servis yang belum dimulai (menunggu konfirmasi / terjadwal).
+  final ValueNotifier<List<PesananPelanggan>> jadwal = ValueNotifier(const []);
+
+  /// Muat jadwal mendatang. Melempar [ApiException] bila gagal.
+  Future<List<PesananPelanggan>> muatJadwal() async {
+    final res = await ApiClient.get('/pesanan?status=terjadwal');
+    final daftar = [
+      for (final j in (res['data'] as List? ?? const []))
+        PesananPelanggan.dariJson(j as Map<String, dynamic>),
+    ];
+    jadwal.value = daftar;
+    return daftar;
+  }
+
+  /// Batalkan pesanan [id] (misal jadwal). Mengembalikan galat atau `null`.
+  Future<String?> batalkanPesanan(int id) async {
+    try {
+      await ApiClient.post('/pesanan/$id/batal');
+    } on ApiException catch (e) {
+      return e.pesan;
+    }
+    jadwal.value = jadwal.value.where((p) => p.id != id).toList();
+    return null;
   }
 
   /// Kirim rating & ulasan untuk pesanan selesai. Melempar [ApiException]
@@ -659,6 +785,17 @@ class OrderService {
   }
 
   void _simpanAktif(PesananPelanggan p) {
+    // Jadwal yang belum dimulai bukan pesanan berjalan.
+    if (p.belumDimulai) {
+      jadwal.value = [
+        for (final j in jadwal.value) j.id == p.id ? p : j,
+        if (!jadwal.value.any((j) => j.id == p.id)) p,
+      ];
+      return;
+    }
+    if (jadwal.value.any((j) => j.id == p.id)) {
+      jadwal.value = jadwal.value.where((j) => j.id != p.id).toList();
+    }
     if (p.status == StatusPesananPelanggan.selesai) {
       servisTerakhir.value = p;
       pesananAktif.value = null;
@@ -673,6 +810,7 @@ class OrderService {
   void reset() {
     _hentikanJeda();
     pesananAktif.value = null;
+    jadwal.value = const [];
     servisTerakhir.value = null;
   }
 }

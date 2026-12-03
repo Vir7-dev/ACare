@@ -11,11 +11,13 @@ import '../../services/sesi_pengguna.dart';
 import '../../widgets/keadaan_kosong.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/pesanan_berlangsung_card.dart';
+import '../../widgets/jadwal_mendatang_card.dart';
 import '../../widgets/servis_terakhir_card.dart';
 import 'buat_pesanan_page.dart';
 import 'chat_teknisi_page.dart';
 import 'detail_layanan_page.dart';
 import 'detail_pesanan_page.dart';
+import 'jadwalkan_servis_page.dart';
 import 'kelola_alamat_page.dart';
 import '../umum/notifikasi_page.dart';
 import 'tracking_teknisi_page.dart';
@@ -275,13 +277,34 @@ class _BerandaPageState extends State<BerandaPage> {
             ),
             const SizedBox(height: 20),
 
-            ServisTerakhirCard(
-              layanan: 'Cuci AC',
-              tanggal: '12 Sep 2026',
-              pesan: 'Sudah masuk siklus 3 bulan. Waktunya dicuci lagi!',
-              onJadwalkanUlang: () => _cariTeknisi(context, daftarLayanan[0]),
+            // Servis terakhir yang selesai: jadwalkan lagi ke teknisi yang
+            // sama. Belum pernah servis: kartu disembunyikan.
+            ValueListenableBuilder<PesananPelanggan?>(
+              valueListenable: OrderService.instance.servisTerakhir,
+              builder: (context, terakhir, _) {
+                if (terakhir == null || terakhir.id == null) {
+                  return const SizedBox.shrink();
+                }
+                final selesai = terakhir.waktu['selesai'] ?? terakhir.jadwal;
+                final bulan = DateTime.now().difference(selesai).inDays ~/ 30;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 20),
+                  child: ServisTerakhirCard(
+                    layanan: terakhir.layanan.nama,
+                    tanggal: teksWaktuWib(selesai).split(' • ').first,
+                    pesan: bulan >= 3
+                        ? 'Sudah $bulan bulan sejak servis terakhir. '
+                              'Waktunya servis lagi!'
+                        : 'Jadwalkan servis berikutnya dengan '
+                              '${terakhir.namaTeknisi ?? 'teknisi yang sama'}.',
+                    onJadwalkanUlang: () => _buka(
+                      context,
+                      JadwalkanServisPage(asal: terakhir.sebagaiRiwayat),
+                    ),
+                  ),
+                );
+              },
             ),
-            const SizedBox(height: 20),
 
             // Kategori layanan
             Container(
@@ -439,6 +462,44 @@ class _BerandaPageState extends State<BerandaPage> {
                   ),
                   onLacakPeta: () =>
                       _buka(context, TrackingTeknisiPage(pesanan: aktif)),
+                );
+              },
+            ),
+            // Jadwal servis mendatang (menunggu konfirmasi / terjadwal).
+            ValueListenableBuilder<List<PesananPelanggan>>(
+              valueListenable: OrderService.instance.jadwal,
+              builder: (context, jadwal, _) {
+                if (jadwal.isEmpty) return const SizedBox.shrink();
+                final urut = [...jadwal]
+                  ..sort((a, b) => a.jadwal.compareTo(b.jadwal));
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 24),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.event_note,
+                          size: 16,
+                          color: AppColors.biru,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Jadwal Mendatang',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    for (final j in urut)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: JadwalMendatangCard(pesanan: j),
+                      ),
+                  ],
                 );
               },
             ),

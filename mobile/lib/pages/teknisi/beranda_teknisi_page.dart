@@ -8,6 +8,7 @@ import '../../services/teknisi_service.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/peta_lokasi.dart';
 import 'pengerjaan_servis_page.dart';
+import 'pesanan_teknisi_page.dart';
 import '../../widgets/indikator_tombol.dart';
 import '../../widgets/foto_server.dart';
 
@@ -56,6 +57,10 @@ class BerandaTeknisiPage extends StatelessWidget {
                     builder: (context, _, _) =>
                         _KartuRingkasan(pendapatan: _layanan.pendapatanHariIni),
                   ),
+                  ValueListenableBuilder<List<JadwalTeknisi>>(
+                    valueListenable: _layanan.jadwal,
+                    builder: (context, jadwal, _) => _BannerJadwal(jadwal),
+                  ),
                   const Spacer(),
                   _BagianBawah(onBukaPekerjaan: () => _bukaPekerjaan(context)),
                 ],
@@ -63,6 +68,61 @@ class BerandaTeknisiPage extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Pengingat jadwal: permintaan yang perlu dijawab atau jadwal yang sudah
+/// bisa dimulai. Ketuk untuk membuka tab Pesanan > Terjadwal.
+class _BannerJadwal extends StatelessWidget {
+  final List<JadwalTeknisi> jadwal;
+
+  const _BannerJadwal(this.jadwal);
+
+  @override
+  Widget build(BuildContext context) {
+    final baru = jadwal.where((j) => j.menungguJawaban).length;
+    final siap = jadwal.where((j) => j.bisaMulai).length;
+    if (baru == 0 && siap == 0) return const SizedBox.shrink();
+    final teks = [
+      if (baru > 0) '$baru permintaan jadwal baru',
+      if (siap > 0) '$siap jadwal siap dimulai',
+    ].join(' • ');
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Material(
+        color: AppColors.kuningMuda,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          key: const Key('banner-jadwal'),
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => const PesananTeknisiPage(tabAwal: 1),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                const Icon(Icons.event_note, color: AppColors.kuning),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    teks,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.kuning,
+                    ),
+                  ),
+                ),
+                const Icon(Icons.chevron_right, color: AppColors.kuning),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

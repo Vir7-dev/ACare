@@ -7,6 +7,7 @@ import '../models/pesanan.dart';
 import '../pages/pelanggan/ajukan_refund_page.dart';
 import '../pages/pelanggan/beri_ulasan_page.dart';
 import '../pages/pelanggan/buat_pesanan_page.dart';
+import '../pages/pelanggan/jadwalkan_servis_page.dart';
 import '../services/refund_service.dart';
 import '../theme/app_colors.dart';
 
@@ -249,18 +250,29 @@ class PesananCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => BuatPesananPage(
-                          layanan: daftarLayanan.firstWhere(
-                            (l) => pesanan.namaLayanan.contains(l.nama),
-                            orElse: () => daftarLayanan.first,
+                    // Teknisi yang sama bisa dijadwalkan lagi; data lama
+                    // (contoh) tanpa id kembali ke form pesan sekarang.
+                    onPressed: () => pesanan.bisaDijadwalkan
+                        ? _buka(context, JadwalkanServisPage(asal: pesanan))
+                        : Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => BuatPesananPage(
+                                layanan: daftarLayanan.firstWhere(
+                                  (l) => pesanan.namaLayanan.contains(l.nama),
+                                  orElse: () => daftarLayanan.first,
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
+                    icon: Icon(
+                      pesanan.bisaDijadwalkan
+                          ? Icons.event_available
+                          : Icons.refresh,
+                      size: 18,
                     ),
-                    icon: const Icon(Icons.refresh, size: 18),
-                    label: const Text('Pesan Lagi'),
+                    label: Text(
+                      pesanan.bisaDijadwalkan ? 'Jadwalkan' : 'Pesan Lagi',
+                    ),
                   ),
                 ),
               ],

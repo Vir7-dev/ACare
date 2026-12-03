@@ -34,8 +34,11 @@ class PesananObserver
         $teknisi = $p->teknisi?->pengguna?->nama ?? 'Teknisi';
 
         match ($p->status_pesanan) {
-            Pesanan::MENUJU_LOKASI => $this->kePelanggan($p, 'teknisi_ditemukan', 'Teknisi ditemukan',
-                "{$teknisi} sedang menuju lokasimu."),
+            Pesanan::MENUJU_LOKASI => $p->terjadwal()
+                ? $this->kePelanggan($p, 'teknisi_berangkat', 'Teknisi berangkat',
+                    "{$teknisi} sedang menuju lokasimu sesuai jadwal.")
+                : $this->kePelanggan($p, 'teknisi_ditemukan', 'Teknisi ditemukan',
+                    "{$teknisi} sedang menuju lokasimu."),
             Pesanan::TIBA => $this->kePelanggan($p, 'teknisi_tiba', 'Teknisi sudah tiba',
                 "{$teknisi} sudah sampai di lokasi."),
             Pesanan::MENUNGGU_PERSETUJUAN_BIAYA => $this->kePelanggan($p, 'persetujuan_biaya', 'Rincian biaya perlu persetujuan',

@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
 
 #[ObservedBy(PesananObserver::class)]
 class Pesanan extends Model
@@ -30,6 +31,31 @@ class Pesanan extends Model
     public const SELESAI = 'selesai';
 
     public const DIBATALKAN = 'dibatalkan';
+
+    /** Pesanan terjadwal: menunggu teknisi menerima atau menolak. */
+    public const MENUNGGU_KONFIRMASI = 'menunggu_konfirmasi';
+
+    /** Pesanan terjadwal: diterima teknisi, menunggu hari H. */
+    public const TERJADWAL = 'terjadwal';
+
+    /** Status pesanan terjadwal yang belum dimulai. */
+    public const STATUS_JADWAL = [self::MENUNGGU_KONFIRMASI, self::TERJADWAL];
+
+    public const JENIS_SEKARANG = 'sekarang';
+
+    public const JENIS_TERJADWAL = 'terjadwal';
+
+    /** Batas teknisi menjawab permintaan jadwal. */
+    public const BATAS_KONFIRMASI_JAM = 2;
+
+    /** Batas pelanggan membayar setelah teknisi menerima jadwal. */
+    public const BATAS_BAYAR_JAM = 2;
+
+    /** Cadangan waktu pengerjaan (biaya tambahan, molor). */
+    public const CADANGAN_MENIT = 60;
+
+    /** Waktu pencarian teknisi + perjalanan untuk pesanan sekarang. */
+    public const PERJALANAN_MENIT = 60;
 
     // Hasil persetujuan biaya perbaikan (kolom status_biaya).
     public const BIAYA_MENUNGGU = 'menunggu';
@@ -77,6 +103,8 @@ class Pesanan extends Model
         self::MENUNGGU_PEMBAYARAN => 'Menunggu Pembayaran',
         self::SELESAI => 'Selesai',
         self::DIBATALKAN => 'Dibatalkan',
+        self::MENUNGGU_KONFIRMASI => 'Menunggu Konfirmasi Teknisi',
+        self::TERJADWAL => 'Terjadwal',
     ];
 
     public const CREATED_AT = 'dibuat_pada';
@@ -94,7 +122,8 @@ class Pesanan extends Model
     ];
 
     protected $fillable = [
-        'id_pelanggan', 'id_teknisi', 'id_teknisi_ditawari', 'pencarian_dimulai_pada', 'id_lokasi', 'detail_lokasi', 'jadwal_service', 'jenis_ac', 'pk',
+        'id_pelanggan', 'id_teknisi', 'id_teknisi_ditawari', 'jenis_pesanan', 'id_pesanan_asal',
+        'batas_konfirmasi', 'batas_bayar', 'dikonfirmasi_pada', 'pengingat_h1_pada', 'pengingat_1jam_pada', 'pencarian_dimulai_pada', 'id_lokasi', 'detail_lokasi', 'jadwal_service', 'jenis_ac', 'pk',
         'merek', 'detail_layanan',
         'catatan_pelanggan', 'catatan_biaya', 'catatan_pengerjaan', 'status_pesanan', 'total_biaya',
         'status_biaya', 'batas_tawaran', 'teknisi_menolak', 'batas_persetujuan_biaya',
@@ -123,6 +152,11 @@ class Pesanan extends Model
             'menunggu_pembayaran_pada' => 'datetime',
             'selesai_pada' => 'datetime',
             'dibatalkan_pada' => 'datetime',
+            'batas_konfirmasi' => 'datetime',
+            'batas_bayar' => 'datetime',
+            'dikonfirmasi_pada' => 'datetime',
+            'pengingat_h1_pada' => 'datetime',
+            'pengingat_1jam_pada' => 'datetime',
         ];
     }
 
@@ -156,10 +190,51 @@ class Pesanan extends Model
             && $this->batas_persetujuan_biaya->isPast();
     }
 
-    /** Pelanggan hanya boleh membatalkan selama teknisi belum ditemukan. */
+    /**
+     * Pelanggan boleh membatalkan selama teknisi belum ditemukan, atau
+     * pesanan terjadwal yang belum dimulai.
+     */
     public function bisaDibatalkan(): bool
     {
-        return $this->status_pesanan === self::MENCARI_TEKNISI;
+        return in_array($this->status_pesanan, [self::MENCARI_TEKNISI, ...self::STATUS_JADWAL], true);
+    }
+
+    public function terjadwal(): bool
+    {
+        return $this->jenis_pesanan === self::JENIS_TERJADWAL;
+    }
+
+    /** Perkiraan lama pengerjaan: estimasi layanan × jumlah unit. */
+    public function durasiKerjaMenit(): int
+    {
+        $baris = $this->relationLoaded('detail')
+            ? $this->detail->where('jenis_item', DetailPesanan::JENIS_LAYANAN)
+            : $this->detail()->where('jenis_item', DetailPesanan::JENIS_LAYANAN)->with('layanan')->get();
+
+        return (int) $baris->sum(fn (DetailPesanan $d) => (int) ($d->layanan?->estimasi_durasi ?? 45) * max(1, (int) $d->jumlah));
+    }
+
+    /**
+     * Rentang waktu yang dipakai pesanan ini untuk cek bentrok: jadwal +
+     * durasi kerja + cadangan. Pesanan sekarang dimulai dari saat ini dan
+     * ditambah waktu pencarian/perjalanan.
+     *
+     * @return array{0: Carbon, 1: Carbon}
+     */
+    public function rentangWaktu(): array
+    {
+        $mulai = $this->terjadwal() ? $this->jadwal_service->copy() : now();
+        $tambah = $this->terjadwal() ? 0 : self::PERJALANAN_MENIT;
+
+        return [$mulai, $mulai->copy()->addMinutes($tambah + $this->durasiKerjaMenit() + self::CADANGAN_MENIT)];
+    }
+
+    /** Rentang waktu untuk pesanan sekarang yang baru akan dibuat. */
+    public static function rentangSekarang(int $durasiKerjaMenit): array
+    {
+        $mulai = now();
+
+        return [$mulai, $mulai->copy()->addMinutes(self::PERJALANAN_MENIT + $durasiKerjaMenit + self::CADANGAN_MENIT)];
     }
 
     /**
@@ -220,10 +295,25 @@ class Pesanan extends Model
         return $this->belongsTo(Lokasi::class, 'id_lokasi', 'id_lokasi')->withTrashed();
     }
 
-    /** Pesanan yang masih berjalan (belum selesai atau dibatalkan). */
+    /**
+     * Pesanan yang sedang berjalan (belum selesai atau dibatalkan). Pesanan
+     * terjadwal yang belum dimulai tidak termasuk; bentroknya dicek lewat
+     * rentang waktu.
+     */
     public function scopeAktif(Builder $query): Builder
     {
-        return $query->whereNotIn('status_pesanan', [self::SELESAI, self::DIBATALKAN]);
+        return $query->whereNotIn('status_pesanan', [self::SELESAI, self::DIBATALKAN, ...self::STATUS_JADWAL]);
+    }
+
+    /** Pesanan terjadwal yang belum dimulai. */
+    public function scopeAkanDatang(Builder $query): Builder
+    {
+        return $query->whereIn('status_pesanan', self::STATUS_JADWAL);
+    }
+
+    public function pesananAsal(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'id_pesanan_asal', 'id_pesanan');
     }
 
     public function detail(): HasMany

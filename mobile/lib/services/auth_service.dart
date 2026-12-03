@@ -94,15 +94,15 @@ class AuthService {
     return _simpanAkun(Akun.dariJson(res['data'] as Map<String, dynamic>));
   }
 
-  /// Masuk dengan email atau nomor telepon.
+  /// Masuk dengan email dan kata sandi.
   static Future<HasilMasuk> login(
-    String identitas,
+    String email,
     String password,
     UserRole role,
   ) async {
     try {
       final res = await ApiClient.post('/masuk', {
-        'identitas': identitas.trim(),
+        'email': email.trim().toLowerCase(),
         'kata_sandi': password,
         'peran': role.nilai,
         'nama_perangkat': 'aplikasi-mobile',

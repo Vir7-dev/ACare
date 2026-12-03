@@ -26,7 +26,7 @@ API dan panel Admin untuk aplikasi pemesanan servis AC ACare.
 |---|---|
 | `POST /api/daftar` | Daftar pelanggan |
 | `POST /api/daftar/teknisi` | Daftar teknisi (multipart, 5 dokumen `dokumen[cv\|lamaran_kerja\|ktp\|ijazah\|pas_foto]`), status `menunggu` |
-| `POST /api/masuk` | `identitas` (email/no HP), `kata_sandi`, `peran` → `token` + `pengguna` |
+| `POST /api/masuk` | `email`, `kata_sandi`, `peran` → `token` + `pengguna` (nomor telepon tidak dipakai untuk login, tetap wajib saat daftar) |
 | `POST /api/keluar` | Cabut token perangkat ini |
 | `GET/PUT /api/saya` | Data akun; ubah sebagian (teknisi juga kendaraan & deskripsi) |
 | `POST /api/saya/foto` | Foto profil (disk `public`) |
@@ -34,8 +34,8 @@ API dan panel Admin untuk aplikasi pemesanan servis AC ACare.
 | `PUT/DELETE /api/saya/perangkat` | Daftar / lepas token FCM perangkat (`token`); satu token milik satu akun (pindah bila akun lain masuk di HP yang sama) |
 | `GET /api/layanan` | Katalog layanan aktif + harga awal |
 | `GET/POST /api/alamat`, `PUT/DELETE /api/alamat/{id}` | Alamat tersimpan pelanggan; ubah alamat yang sudah dipakai pesanan = baris baru (id baru), yang lama di-soft-delete |
-| `GET/POST /api/pesanan`, `GET /api/pesanan/{id}` | Pesanan pelanggan; `?status=aktif\|selesai\|dibatalkan` |
-| `POST /api/pesanan/{id}/batal` | Hanya saat `mencari_teknisi`; tagihan belum dibayar → `kedaluwarsa`, sudah dibayar → `tertahan` |
+| `GET/POST /api/pesanan`, `GET /api/pesanan/{id}` | Pesanan pelanggan; `?status=aktif\|terjadwal\|selesai\|dibatalkan`. Dengan `id_pesanan_asal` (pesanan `selesai` miliknya) = jadwal ulang ke teknisi yang sama (`App\Services\JadwalServis`): besok s.d. 30 hari, 08.00–20.00 WIB (`jadwal_tidak_valid`), bentrok → 409 `bentrok_jadwal`; tanpa itu = pesan sekarang (`jadwal_service` = sekarang). Data `jenis` dan blok `jadwal` |
+| `POST /api/pesanan/{id}/batal` | Saat `mencari_teknisi`, `menunggu_konfirmasi`, atau `terjadwal` (teknisi diberi notifikasi `jadwal_batal`); tagihan belum dibayar → `kedaluwarsa`, sudah dibayar → `tertahan` |
 | `POST /api/pesanan/{id}/biaya` | Pelanggan `setuju` true/false atas rincian biaya teknisi |
 | `POST /api/pesanan/{id}/pembayaran/{idPembayaran}/bayar` | `metode` = channel Xendit (`QRIS`, `BNI\|BRI\|MANDIRI_VIRTUAL_ACCOUNT`, `DANA`, `SHOPEEPAY`) → `pembayaran[].instruksi` berisi kode QR / nomor VA / tautan e-wallet (berlaku 30 menit); 503 `pembayaran_belum_siap` bila kunci kosong, 502 `xendit_gagal` |
 | `POST /api/pesanan/{id}/pembayaran/{idPembayaran}/simulasi-lunas` | Hanya env `local`/`testing`: tagihan sudah dibuat di Xendit → minta Xendit simulasi bayar; belum → langsung lunas |
@@ -49,6 +49,7 @@ API dan panel Admin untuk aplikasi pemesanan servis AC ACare.
 | `GET /api/notifikasi`, `POST /api/notifikasi/{id}/dibaca`, `POST /api/notifikasi/dibaca-semua` | Kotak notifikasi (100 terbaru + `belum_dibaca`) dari tabel `notifikasi` yang diisi `Pemberitahu` |
 | `PUT /api/teknisi/status`, `PUT /api/teknisi/lokasi` | Online/offline (online wajib kirim lokasi), lokasi berkala (aplikasi: tiap 15 detik saat menuju lokasi, selain itu tiap 5 menit); pelanggan melihat `teknisi.lokasi` selama `menuju_lokasi`/`tiba`; saat `menuju_lokasi` ditambah `lokasi.rute` (`jarak_meter`, `durasi_detik`, `titik` [lat,lng]) dari OSRM (`App\Services\Rute`), null bila OSRM gagal |
 | `GET /api/teknisi/tawaran`, `POST /api/teknisi/tawaran/{id}/terima\|tolak` | Tawaran 30 detik ke teknisi terdekat |
+| `GET /api/teknisi/jadwal`, `POST /api/teknisi/jadwal/{id}/terima\|tolak\|mulai` | Jadwal mendatang teknisi. Terima (bentrok → `bentrok_jadwal`) membuat tagihan awal, batas bayar 2 jam; tolak wajib `alasan`; mulai hanya bila lunas, dari 2 jam sebelum jadwal (`belum_bisa_dimulai`, `masih_ada_pekerjaan`) |
 | `GET /api/teknisi/pekerjaan`, `POST /api/teknisi/pekerjaan/{id}/tiba\|pengecekan\|foto-pemeriksaan\|biaya\|tanpa-biaya\|selesai` | Langkah kerja teknisi, harus berurutan (409 bila tidak) |
 | `GET /api/teknisi/dompet`, `GET /api/teknisi/riwayat`, `POST /api/teknisi/pencairan` | Saldo (`Teknisi::saldo()`), pendapatan hari ini (WIB), rekening, riwayat pencairan; riwayat pekerjaan selesai dari `pendapatan`; pencairan `nominal` min. 50.000 dan ≤ saldo (`saldo_tidak_cukup`), butuh rekening lengkap (`rekening_belum_lengkap`), rekening disalin ke pengajuan |
 
@@ -107,16 +108,22 @@ API dan panel Admin untuk aplikasi pemesanan servis AC ACare.
 
 ## Aturan bisnis penting
 
-- Status pesanan (9): `mencari_teknisi`, `menuju_lokasi`, `tiba`,
+- Status pesanan (11): `mencari_teknisi`, `menuju_lokasi`, `tiba`,
   `pengecekan_awal`, `menunggu_persetujuan_biaya`, `dikerjakan`,
-  `menunggu_pembayaran`, `selesai`, `dibatalkan`. Pelanggan melihat
-  versi ringkas (`Pesanan::LABEL_PELANGGAN`).
+  `menunggu_pembayaran`, `selesai`, `dibatalkan`, ditambah untuk pesanan
+  terjadwal `menunggu_konfirmasi` (teknisi menjawab ≤ 2 jam) dan
+  `terjadwal` (bayar biaya awal ≤ 2 jam, lalu menunggu hari H). Jadwal
+  tidak dihitung sebagai pesanan aktif. Pelanggan melihat versi ringkas
+  (`Pesanan::LABEL_PELANGGAN`).
+- Bentrok jadwal dihitung per pesanan: `estimasi_durasi` × unit + 60 menit
+  cadangan (+60 menit perjalanan untuk pesan sekarang), untuk pelanggan dan
+  teknisi. Pengingat `pengingat_jadwal` H-1 dan 1 jam sebelum.
 - Pembayaran 2 tahap lewat Xendit: biaya awal sebelum mencari teknisi,
   pelunasan biaya perbaikan setelah pekerjaan selesai.
 - Biaya perbaikan dari teknisi hanya ditagih bila `status_biaya`
   disetujui pelanggan. Pelanggan punya waktu 5 menit
   (`Pesanan::BATAS_PERSETUJUAN_MENIT`); lewat dari itu dianggap ditolak.
-- Pelanggan hanya bisa membatalkan saat status `mencari_teknisi`.
+- Pelanggan bisa membatalkan saat `mencari_teknisi` atau jadwal yang belum dimulai.
 - Komisi platform per layanan (`layanan.persentase_platform`, bawaan 10%),
   dicatat di `pendapatan` setelah pelunasan. Pencairan minimal Rp50.000.
 - Akun admin, pelanggan, dan teknisi contoh ada di `PenggunaSeeder`

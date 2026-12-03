@@ -26,7 +26,8 @@ void main() {
     await bukaShell(tester);
 
     expect(find.text('Selamat Datang!'), findsOneWidget);
-    expect(find.text('SERVIS TERAKHIR'), findsOneWidget);
+    // Belum pernah servis: kartu Servis Terakhir disembunyikan.
+    expect(find.text('SERVIS TERAKHIR'), findsNothing);
     expect(find.text('Kategori Layanan'), findsOneWidget);
     expect(find.text('Sedang Berlangsung'), findsOneWidget);
   });

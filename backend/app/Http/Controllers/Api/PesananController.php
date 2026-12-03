@@ -10,6 +10,8 @@ use App\Models\FotoBuktiPengerjaan;
 use App\Models\Pembayaran;
 use App\Models\Pesanan;
 use App\Services\AlurPesanan;
+use App\Services\JadwalServis;
+use App\Services\Pemberitahu;
 use App\Services\Xendit;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -36,15 +38,18 @@ class PesananController extends Controller
     public function index(Request $request): AnonymousResourceCollection
     {
         // Batas waktu pesanan aktif diperiksa dulu supaya status di daftar terbaru.
-        Pesanan::query()->where('id_pelanggan', $request->user()->id_pengguna)->aktif()
+        Pesanan::query()->where('id_pelanggan', $request->user()->id_pengguna)
+            ->where(fn ($q) => $q->aktif()->orWhere(fn ($q) => $q->akanDatang()))
             ->get()->each(fn (Pesanan $p) => $this->alur->perbarui($p));
 
-        $request->validate(['status' => ['nullable', 'in:aktif,selesai,dibatalkan']]);
+        $request->validate(['status' => ['nullable', 'in:aktif,terjadwal,selesai,dibatalkan']]);
 
         $pesanan = Pesanan::query()
             ->where('id_pelanggan', $request->user()->id_pengguna)
             ->when($request->input('status'), fn (Builder $q, string $s) => match ($s) {
                 'aktif' => $q->aktif(),
+                // Jadwal yang belum dimulai, terdekat dulu.
+                'terjadwal' => $q->akanDatang()->reorder()->orderBy('jadwal_service'),
                 'selesai' => $q->where('status_pesanan', Pesanan::SELESAI),
                 'dibatalkan' => $q->where('status_pesanan', Pesanan::DIBATALKAN),
             })
@@ -92,6 +97,28 @@ class PesananController extends Controller
     {
         $pengguna = $request->user();
 
+        $layanan = $request->layanan();
+
+        // Jadwal ulang ke teknisi dari pesanan yang sudah selesai.
+        if ($request->filled('id_pesanan_asal')) {
+            $asal = Pesanan::query()->where('id_pelanggan', $pengguna->id_pengguna)
+                ->whereKey($request->integer('id_pesanan_asal'))->first();
+            if (! $asal) {
+                return response()->json(['message' => 'Pesanan asal tidak ditemukan.', 'kode' => 'tidak_bisa_dijadwalkan'], 404);
+            }
+            $hasil = app(JadwalServis::class)->ajukan($pengguna, $asal, $layanan, [
+                ...$request->validated(),
+                'detail_layanan' => $request->detailLayanan(),
+            ]);
+            if (is_array($hasil)) {
+                [$status, $kode, $pesan] = $hasil;
+
+                return response()->json(['message' => $pesan, 'kode' => $kode], $status);
+            }
+
+            return (new PesananResource($hasil->refresh()->load(self::RELASI)))->response()->setStatusCode(201);
+        }
+
         if (Pesanan::query()->where('id_pelanggan', $pengguna->id_pengguna)->aktif()->exists()) {
             return response()->json([
                 'message' => 'Masih ada pesanan yang sedang berjalan. Selesaikan atau batalkan dulu sebelum memesan lagi.',
@@ -99,14 +126,24 @@ class PesananController extends Controller
             ], 409);
         }
 
-        $layanan = $request->layanan();
+        // Pesan sekarang tidak boleh bertabrakan dengan jadwal servis pelanggan.
+        $rentang = Pesanan::rentangSekarang(JadwalServis::durasiKerja($layanan, $request->integer('jumlah_unit')));
+        if ($bentrok = app(JadwalServis::class)->bentrokPelanggan($pengguna->id_pengguna, $rentang)) {
+            return response()->json([
+                'message' => 'Kamu punya jadwal servis '.JadwalServis::teksWaktu($bentrok->jadwal_service)
+                    .' dengan '.($bentrok->teknisi?->pengguna?->nama ?? 'teknisi')
+                    .'. Pesanan sekarang diperkirakan belum selesai sebelum jadwal itu. Batalkan jadwal atau pesan setelah servis selesai.',
+                'kode' => 'bentrok_jadwal',
+            ], 409);
+        }
 
         $pesanan = DB::transaction(function () use ($request, $pengguna, $layanan) {
             $pesanan = Pesanan::create([
                 'id_pelanggan' => $pengguna->id_pengguna,
                 'id_lokasi' => $request->validated('id_lokasi'),
                 'detail_lokasi' => $request->validated('detail_lokasi'),
-                'jadwal_service' => $request->date('jadwal_service'),
+                // Pesanan pertama selalu "pesan sekarang".
+                'jadwal_service' => now(),
                 'jenis_ac' => $request->validated('jenis_ac'),
                 'pk' => $request->validated('pk'),
                 'merek' => $request->validated('merek'),
@@ -153,7 +190,9 @@ class PesananController extends Controller
             $pesanan->update([
                 'status_pesanan' => Pesanan::DIBATALKAN,
                 'dibatalkan_pada' => now(),
-                'alasan_pembatalan' => $request->input('alasan') ?: 'Dibatalkan oleh pelanggan saat mencari teknisi',
+                'alasan_pembatalan' => $request->input('alasan') ?: ($pesanan->terjadwal()
+                    ? 'Jadwal dibatalkan oleh pelanggan'
+                    : 'Dibatalkan oleh pelanggan saat mencari teknisi'),
             ]);
 
             // Belum dibayar: tagihan tidak berlaku lagi. Sudah dibayar: dana
@@ -166,6 +205,14 @@ class PesananController extends Controller
                 }
             }
         });
+
+        if ($pesanan->terjadwal() && $pesanan->id_teknisi) {
+            app(Pemberitahu::class)->kirim(
+                (int) $pesanan->id_teknisi, 'jadwal_batal', 'Jadwal dibatalkan pelanggan',
+                'Jadwal '.JadwalServis::teksWaktu($pesanan->jadwal_service).' dibatalkan. Waktu ini kosong lagi.',
+                $pesanan,
+            );
+        }
 
         return new PesananResource($pesanan->refresh()->load(self::RELASI));
     }

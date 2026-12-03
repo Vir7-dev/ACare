@@ -166,7 +166,7 @@ class ProfilApiTest extends TestCase
         $this->withToken($this->token)->getJson('/api/saya')->assertOk();
 
         $this->postJson('/api/masuk', [
-            'identitas' => 'dina@contoh.id',
+            'email' => 'dina@contoh.id',
             'kata_sandi' => 'barurahasia1',
             'peran' => 'pelanggan',
         ])->assertOk();

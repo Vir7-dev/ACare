@@ -90,7 +90,7 @@ class AutentikasiController extends Controller
 
     public function masuk(MasukRequest $request): JsonResponse
     {
-        $kunci = 'masuk:'.$request->nilaiIdentitas().'|'.$request->ip();
+        $kunci = 'masuk:'.$request->email().'|'.$request->ip();
 
         if (RateLimiter::tooManyAttempts($kunci, self::MAKS_PERCOBAAN)) {
             $detik = RateLimiter::availableIn($kunci);
@@ -100,14 +100,14 @@ class AutentikasiController extends Controller
         }
 
         $pengguna = Pengguna::query()
-            ->where($request->kolomIdentitas(), $request->nilaiIdentitas())
+            ->where('email', $request->email())
             ->first();
 
         if (! $pengguna || ! Hash::check($request->input('kata_sandi'), $pengguna->kata_sandi)) {
             RateLimiter::hit($kunci, self::DETIK_KUNCI);
 
             return $this->tolak(401, 'kredensial_salah',
-                'Email/nomor telepon atau kata sandi salah.');
+                'Email atau kata sandi salah.');
         }
 
         RateLimiter::clear($kunci);

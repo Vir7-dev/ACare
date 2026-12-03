@@ -92,6 +92,10 @@ Route::middleware(['auth:sanctum', 'akun.aktif'])->group(function () {
         Route::post('/pekerjaan/{id}/biaya', [TeknisiController::class, 'ajukanBiaya'])->whereNumber('id')->name('api.teknisi.biaya');
         Route::post('/pekerjaan/{id}/tanpa-biaya', [TeknisiController::class, 'tanpaBiaya'])->whereNumber('id')->name('api.teknisi.tanpa-biaya');
         Route::post('/pekerjaan/{id}/selesai', [TeknisiController::class, 'selesai'])->whereNumber('id')->name('api.teknisi.selesai');
+        Route::get('/jadwal', [TeknisiController::class, 'jadwal'])->name('api.teknisi.jadwal');
+        Route::post('/jadwal/{id}/terima', [TeknisiController::class, 'terimaJadwal'])->whereNumber('id')->name('api.teknisi.jadwal.terima');
+        Route::post('/jadwal/{id}/tolak', [TeknisiController::class, 'tolakJadwal'])->whereNumber('id')->name('api.teknisi.jadwal.tolak');
+        Route::post('/jadwal/{id}/mulai', [TeknisiController::class, 'mulaiJadwal'])->whereNumber('id')->name('api.teknisi.jadwal.mulai');
         Route::get('/dompet', [DompetController::class, 'dompet'])->name('api.teknisi.dompet');
         Route::get('/riwayat', [DompetController::class, 'riwayat'])->name('api.teknisi.riwayat');
         Route::post('/pencairan', [DompetController::class, 'ajukanPencairan'])->middleware('throttle:10,1')->name('api.teknisi.pencairan');

@@ -50,6 +50,9 @@ class AlurPesanan
                 if ($pesanan->status_pesanan === Pesanan::MENCARI_TEKNISI) {
                     $pesanan->update(['pencarian_dimulai_pada' => now(), 'teknisi_menolak' => []]);
                     $this->tawarkanBerikutnya($pesanan);
+                } elseif ($pesanan->status_pesanan === Pesanan::TERJADWAL) {
+                    // Pesanan terjadwal: teknisi sudah ditentukan, tidak dicari.
+                    app(JadwalServis::class)->sudahDibayar($pesanan);
                 } elseif ($pesanan->status_pesanan === Pesanan::DIBATALKAN) {
                     // Dibayar setelah dibatalkan: dana ditahan untuk refund.
                     $pembayaran->update(['status_pembayaran' => Pembayaran::TERTAHAN]);
@@ -68,7 +71,10 @@ class AlurPesanan
      */
     public function perbarui(Pesanan $pesanan): Pesanan
     {
-        if ($pesanan->status_pesanan === Pesanan::MENCARI_TEKNISI && $pesanan->pencarian_dimulai_pada) {
+        if (in_array($pesanan->status_pesanan, Pesanan::STATUS_JADWAL, true)) {
+            app(JadwalServis::class)->perbarui($pesanan);
+            $pesanan->refresh();
+        } elseif ($pesanan->status_pesanan === Pesanan::MENCARI_TEKNISI && $pesanan->pencarian_dimulai_pada) {
             $this->perbaruiPencarian($pesanan);
         } elseif ($pesanan->batasPersetujuanLewat()) {
             $this->tanggapiBiaya($pesanan, false);
@@ -128,13 +134,16 @@ class AlurPesanan
         $sedangDitawari = Pesanan::query()->where('status_pesanan', Pesanan::MENCARI_TEKNISI)
             ->whereKeyNot($pesanan->id_pesanan)
             ->whereNotNull('id_teknisi_ditawari')->pluck('id_teknisi_ditawari');
+        // Teknisi yang jadwalnya bertabrakan dengan perkiraan waktu pesanan ini.
+        $berjadwal = app(JadwalServis::class)
+            ->teknisiBerjadwal(Pesanan::rentangSekarang($pesanan->durasiKerjaMenit()));
 
         return Teknisi::query()
             ->where('status_verifikasi', 'terverifikasi')
             ->where('status_ketersediaan', 'tersedia')
             ->whereNotNull('latitude')
             ->where('lokasi_diperbarui_pada', '>=', now()->subMinutes(self::LOKASI_KEDALUWARSA_MENIT))
-            ->whereNotIn('id_pengguna', [...$menolak, ...$sibuk, ...$sedangDitawari])
+            ->whereNotIn('id_pengguna', [...$menolak, ...$sibuk, ...$sedangDitawari, ...$berjadwal])
             ->whereHas('pengguna', fn ($q) => $q->where('status_akun', 'aktif'))
             ->get()
             ->map(fn (Teknisi $t) => [$t, Jarak::km(

@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:intl/intl.dart';
 
 import '../../models/layanan.dart';
 import '../../services/alamat_service.dart';
@@ -58,9 +57,6 @@ class _BuatPesananPageState extends State<BuatPesananPage>
 
   final Set<String> _keluhanDipilih = {};
   String? _freon;
-  bool _sekarang = true;
-  DateTime? _tanggalJadwal;
-  TimeOfDay? _jamJadwal;
 
   /// Foto kondisi AC dari galeri (pratinjau di form); diunggah setelah
   /// pesanan dibuat dan dilihat teknisi di tawaran.
@@ -135,34 +131,9 @@ class _BuatPesananPageState extends State<BuatPesananPage>
     super.dispose();
   }
 
-  /// Jadwal yang dipakai pesanan: sekarang atau tanggal + jam pilihan.
-  DateTime get _jadwal {
-    if (_sekarang) return DateTime.now();
-    final tgl = _tanggalJadwal ?? DateTime.now();
-    final jam = _jamJadwal ?? TimeOfDay.now();
-    return DateTime(tgl.year, tgl.month, tgl.day, jam.hour, jam.minute);
-  }
-
-  Future<void> _pilihTanggal() async {
-    final sekarang = DateTime.now();
-    final hasil = await showDatePicker(
-      context: context,
-      initialDate: _tanggalJadwal ?? sekarang,
-      firstDate: DateTime(sekarang.year, sekarang.month, sekarang.day),
-      lastDate: sekarang.add(const Duration(days: 30)),
-      helpText: 'Pilih tanggal servis',
-    );
-    if (hasil != null && mounted) setState(() => _tanggalJadwal = hasil);
-  }
-
-  Future<void> _pilihJam() async {
-    final hasil = await showTimePicker(
-      context: context,
-      initialTime: _jamJadwal ?? TimeOfDay.now(),
-      helpText: 'Pilih jam servis',
-    );
-    if (hasil != null && mounted) setState(() => _jamJadwal = hasil);
-  }
+  /// Pesanan pertama selalu "pesan sekarang"; jadwal dengan teknisi yang
+  /// sama bisa diajukan setelah pesanan selesai (dari Riwayat).
+  DateTime get _jadwal => DateTime.now();
 
   static const _batasFoto = 5 * 1024 * 1024;
 
@@ -197,8 +168,6 @@ class _BuatPesananPageState extends State<BuatPesananPage>
     if (_jenisAc == null) 'jenis AC',
     if (_pk == null) 'kapasitas PK',
     if (_perluFreon && _freon == null) 'jenis freon',
-    if (!_sekarang && (_tanggalJadwal == null || _jamJadwal == null))
-      'tanggal & jam servis',
     if (_idLokasi == null) 'alamat',
     if (!formValid) 'detail alamat / patokan',
   ];
@@ -214,10 +183,6 @@ class _BuatPesananPageState extends State<BuatPesananPage>
     });
     if (_errorJenisAc != null || _errorPk != null || _errorFreon != null) {
       _pesanValidasi('Lengkapi data AC terlebih dahulu');
-      return;
-    }
-    if (!_sekarang && (_tanggalJadwal == null || _jamJadwal == null)) {
-      _pesanValidasi('Lengkapi tanggal dan jam servis');
       return;
     }
     if (_idLokasi == null) {
@@ -259,7 +224,7 @@ class _BuatPesananPageState extends State<BuatPesananPage>
   /// agar teknisi bisa membacanya sebagai daftar dan Admin bisa merekap.
   Map<String, Object> _detailLayanan() => {
     if (_keluhanDipilih.isNotEmpty) 'keluhan': _keluhanDipilih.toList(),
-    if (_freon != null) 'jenis_freon': _freon!,
+    'jenis_freon': ?_freon,
     if (_perluBongkarPasang) 'jenis_pekerjaan': _bongkarPasang.name,
   };
 
@@ -384,7 +349,7 @@ class _BuatPesananPageState extends State<BuatPesananPage>
             ),
             const SizedBox(height: 10),
             _judul('Jadwal Servis'),
-            _pilihanJadwal(),
+            _infoPesanSekarang(),
             const SizedBox(height: 20),
             _judul('Catatan & Foto'),
             _input(
@@ -747,74 +712,32 @@ class _BuatPesananPageState extends State<BuatPesananPage>
     );
   }
 
-  Widget _pilihanJadwal() {
-    return Column(
+  Widget _infoPesanSekarang() => Container(
+    key: const Key('info-pesan-sekarang'),
+    width: double.infinity,
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: AppColors.biruMuda,
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: _chipPilihan(
-                label: 'Sekarang',
-                dipilih: _sekarang,
-                onTap: () => setState(() => _sekarang = true),
-              ),
+        const Icon(Icons.flash_on, size: 18, color: AppColors.biruTua),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            'Pesan sekarang: teknisi terdekat dicarikan setelah pembayaran. '
+            'Setelah servis selesai, kamu bisa menjadwalkan servis berikutnya '
+            'dengan teknisi yang sama dari halaman Riwayat.',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 11.5,
+              color: AppColors.biruTua,
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _chipPilihan(
-                label: 'Jadwalkan',
-                dipilih: !_sekarang,
-                onTap: () => setState(() => _sekarang = false),
-              ),
-            ),
-          ],
-        ),
-        if (!_sekarang) ...[
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _pilihTanggal,
-                  icon: const Icon(Icons.calendar_month_outlined, size: 16),
-                  label: Text(
-                    _tanggalJadwal == null
-                        ? 'Pilih tanggal'
-                        : DateFormat(
-                            'd MMM yyyy',
-                            'id_ID',
-                          ).format(_tanggalJadwal!),
-                    style: const TextStyle(fontSize: 11),
-                  ),
-                  style: _gayaTombolJadwal(),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _pilihJam,
-                  icon: const Icon(Icons.schedule, size: 16),
-                  label: Text(
-                    _jamJadwal == null
-                        ? 'Pilih jam'
-                        : _jamJadwal!.format(context),
-                    style: const TextStyle(fontSize: 11),
-                  ),
-                  style: _gayaTombolJadwal(),
-                ),
-              ),
-            ],
           ),
-        ],
+        ),
       ],
-    );
-  }
-
-  ButtonStyle _gayaTombolJadwal() => OutlinedButton.styleFrom(
-    foregroundColor: AppColors.biru,
-    side: const BorderSide(color: AppColors.biruGaris),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    padding: const EdgeInsets.symmetric(vertical: 10),
+    ),
   );
 
   Widget _unggahFoto() {

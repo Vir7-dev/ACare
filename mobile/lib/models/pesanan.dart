@@ -20,6 +20,17 @@ class Pesanan {
   /// Rating ulasan pelanggan (1-5); `null` bila belum diulas.
   final int? ratingUlasan;
 
+  /// Data pesanan untuk mengisi form jadwal ulang (dari server).
+  final int? idLokasi;
+  final String jenisAc;
+  final double pk;
+  final String? merek;
+  final int jumlahUnit;
+
+  /// Teknisi pesanan ini bisa dijadwalkan lagi (pesanan selesai).
+  bool get bisaDijadwalkan =>
+      id != null && status == StatusPesanan.selesai && namaTeknisi != '-';
+
   const Pesanan({
     this.id,
     required this.kode,
@@ -32,6 +43,11 @@ class Pesanan {
     this.alasanBatal,
     this.danaTertahan = true,
     this.ratingUlasan,
+    this.idLokasi,
+    this.jenisAc = 'split',
+    this.pk = 1,
+    this.merek,
+    this.jumlahUnit = 1,
   });
 
   /// Dari `PesananResource` (status `selesai` atau `dibatalkan`).
@@ -76,6 +92,11 @@ class Pesanan {
       alasanBatal: j['alasan_pembatalan'] as String?,
       danaTertahan: tertahan.isNotEmpty,
       ratingUlasan: ((j['ulasan'] as Map?)?['rating'] as num?)?.toInt(),
+      idLokasi: (j['alamat'] as Map?)?['id'] as int?,
+      jenisAc: j['jenis_ac'] as String? ?? 'split',
+      pk: pk ?? 1,
+      merek: merek,
+      jumlahUnit: unit,
     );
   }
 }

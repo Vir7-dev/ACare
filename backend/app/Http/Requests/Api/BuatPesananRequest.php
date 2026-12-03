@@ -40,6 +40,8 @@ class BuatPesananRequest extends ApiRequest
                 'after_or_equal:'.now()->subMinutes(10)->toDateTimeString(),
                 'before:'.now()->addDays(self::MAKS_HARI_JADWAL)->toDateTimeString()],
             'catatan' => ['nullable', 'string', 'max:500'],
+            // Jadwal ulang ke teknisi dari pesanan yang sudah selesai.
+            'id_pesanan_asal' => ['nullable', 'integer'],
             'detail_layanan' => ['nullable', 'array'],
             'detail_layanan.keluhan' => ['nullable', 'array', 'max:10'],
             'detail_layanan.keluhan.*' => ['string', 'max:100'],

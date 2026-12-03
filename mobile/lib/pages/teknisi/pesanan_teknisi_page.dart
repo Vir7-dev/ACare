@@ -5,16 +5,23 @@ import 'package:intl/intl.dart';
 import '../../models/layanan.dart';
 import '../../services/teknisi_service.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/jadwal_mendatang_card.dart' show teksWaktuWib;
+import 'chat_pelanggan_page.dart';
 import 'pengerjaan_servis_page.dart';
 
-/// Tab pesanan teknisi: pesanan aktif dan riwayat layanan (UC-24).
+/// Tab pesanan teknisi: pesanan aktif, jadwal mendatang (permintaan dari
+/// pelanggan lama), dan riwayat layanan (UC-24).
 class PesananTeknisiPage extends StatelessWidget {
-  const PesananTeknisiPage({super.key});
+  const PesananTeknisiPage({super.key, this.tabAwal = 0});
+
+  /// 0 = Aktif, 1 = Terjadwal, 2 = Riwayat.
+  final int tabAwal;
 
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 2,
+      length: 3,
+      initialIndex: tabAwal,
       child: Scaffold(
         backgroundColor: AppColors.latar,
         appBar: AppBar(
@@ -30,11 +37,14 @@ class PesananTeknisiPage extends StatelessWidget {
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Aktif'),
+              Tab(text: 'Terjadwal'),
               Tab(text: 'Riwayat'),
             ],
           ),
         ),
-        body: const TabBarView(children: [_TabAktif(), _TabRiwayat()]),
+        body: const TabBarView(
+          children: [_TabAktif(), _TabJadwal(), _TabRiwayat()],
+        ),
       ),
     );
   }
@@ -92,6 +102,322 @@ class _TabAktif extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// Jadwal dari pelanggan lama: permintaan baru (terima/tolak) dan jadwal
+/// yang sudah diterima (menunggu bayar / hari H).
+class _TabJadwal extends StatefulWidget {
+  const _TabJadwal();
+
+  @override
+  State<_TabJadwal> createState() => _TabJadwalState();
+}
+
+class _TabJadwalState extends State<_TabJadwal> {
+  final _layanan = TeknisiService.instance;
+
+  /// Id jadwal yang sedang diproses (tombolnya dinonaktifkan).
+  int? _diproses;
+
+  @override
+  void initState() {
+    super.initState();
+    _layanan.muatJadwal();
+  }
+
+  void _pesan(String teks) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(teks)));
+
+  Future<void> _jalankan(
+    int id,
+    Future<String?> Function() aksi,
+    String ok,
+  ) async {
+    setState(() => _diproses = id);
+    final galat = await aksi();
+    if (!mounted) return;
+    setState(() => _diproses = null);
+    _pesan(galat ?? ok);
+  }
+
+  Future<void> _tolak(JadwalTeknisi j) async {
+    final alasan = await showDialog<String>(
+      context: context,
+      builder: (_) => const _DialogAlasanTolak(),
+    );
+    if (alasan == null || !mounted) return;
+    await _jalankan(
+      j.pesanan.id,
+      () => _layanan.tolakJadwal(j.pesanan.id, alasan),
+      'Jadwal ditolak, pelanggan sudah diberi tahu',
+    );
+  }
+
+  Future<void> _mulai(JadwalTeknisi j) async {
+    setState(() => _diproses = j.pesanan.id);
+    final galat = await _layanan.mulaiJadwal(j.pesanan.id);
+    if (!mounted) return;
+    setState(() => _diproses = null);
+    if (galat != null) {
+      _pesan(galat);
+      return;
+    }
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const PengerjaanServisPage()));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<List<JadwalTeknisi>>(
+      valueListenable: _layanan.jadwal,
+      builder: (context, semua, _) {
+        final permintaan = semua.where((j) => j.menungguJawaban).toList();
+        final diterima = semua.where((j) => !j.menungguJawaban).toList();
+        return RefreshIndicator(
+          onRefresh: _layanan.muatJadwal,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (semua.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 60),
+                  child: Text(
+                    'Belum ada jadwal.\nPelanggan yang pernah kamu layani bisa '
+                    'menjadwalkan servis lagi denganmu.',
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12,
+                      color: AppColors.teksSamar,
+                    ),
+                  ),
+                ),
+              if (permintaan.isNotEmpty) ...[
+                _judul('Permintaan Baru (${permintaan.length})'),
+                for (final j in permintaan) _kartu(j),
+                const SizedBox(height: 12),
+              ],
+              if (diterima.isNotEmpty) ...[
+                _judul('Jadwal Mendatang'),
+                for (final j in diterima) _kartu(j),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _judul(String teks) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(
+      teks,
+      style: GoogleFonts.plusJakartaSans(
+        fontSize: 13,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
+
+  Widget _kartu(JadwalTeknisi j) {
+    final p = j.pesanan;
+    final sibuk = _diproses == p.id;
+    final kecil = GoogleFonts.plusJakartaSans(
+      fontSize: 12,
+      color: AppColors.teksSamar,
+    );
+    final (label, warna, latar) = j.menungguJawaban
+        ? ('Menunggu jawabanmu', AppColors.kuning, AppColors.kuningMuda)
+        : j.sudahDibayar
+        ? ('Sudah dibayar', AppColors.hijau, AppColors.hijauMuda)
+        : ('Menunggu pembayaran', AppColors.kuning, AppColors.kuningMuda);
+    final selesai = j.perkiraanSelesai;
+
+    return Container(
+      key: Key('jadwal-teknisi-${p.id}'),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '#${p.kode} • ${p.layanan}',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: latar,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  label,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    color: warna,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            teksWaktuWib(j.waktu) +
+                (selesai == null
+                    ? ''
+                    : ' – ${teksWaktuWib(selesai, tanggal: false)}'),
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.biruTua,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text('${p.namaPelanggan} • ${p.unitAc}', style: kecil),
+          Text(p.alamat, style: kecil),
+          if (p.catatan.isNotEmpty) Text(p.catatan, style: kecil),
+          if (j.menungguJawaban && j.batasKonfirmasi != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'Jawab sebelum ${teksWaktuWib(j.batasKonfirmasi!, tanggal: false)}, '
+                'lewat dari itu jadwal batal otomatis.',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 11,
+                  color: AppColors.kuning,
+                ),
+              ),
+            ),
+          const SizedBox(height: 10),
+          if (j.menungguJawaban)
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    key: Key('tolak-jadwal-${p.id}'),
+                    onPressed: sibuk ? null : () => _tolak(j),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.merah,
+                    ),
+                    child: const Text('Tolak'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton(
+                    key: Key('terima-jadwal-${p.id}'),
+                    onPressed: sibuk
+                        ? null
+                        : () => _jalankan(
+                            p.id,
+                            () => _layanan.terimaJadwal(p.id),
+                            'Jadwal diterima, menunggu pembayaran pelanggan',
+                          ),
+                    child: Text(sibuk ? 'Memproses...' : 'Terima'),
+                  ),
+                ),
+              ],
+            )
+          else
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => ChatPelangganPage(
+                          namaPelanggan: p.namaPelanggan,
+                          idPesanan: p.id,
+                        ),
+                      ),
+                    ),
+                    icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                    label: const Text('Chat'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton(
+                    key: Key('mulai-jadwal-${p.id}'),
+                    onPressed: j.bisaMulai && !sibuk ? () => _mulai(j) : null,
+                    child: Text(
+                      j.bisaMulai
+                          ? 'Mulai Perjalanan'
+                          : j.sudahDibayar
+                          ? 'Bisa mulai 2 jam sebelum'
+                          : 'Belum dibayar',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Dialog alasan menolak jadwal (wajib, dikirim ke pelanggan).
+class _DialogAlasanTolak extends StatefulWidget {
+  const _DialogAlasanTolak();
+
+  @override
+  State<_DialogAlasanTolak> createState() => _DialogAlasanTolakState();
+}
+
+class _DialogAlasanTolakState extends State<_DialogAlasanTolak> {
+  final _isian = TextEditingController();
+
+  @override
+  void dispose() {
+    _isian.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final valid = _isian.text.trim().isNotEmpty;
+    return AlertDialog(
+      title: const Text('Tolak jadwal?'),
+      content: TextField(
+        key: const Key('alasan-tolak-jadwal'),
+        controller: _isian,
+        maxLength: 200,
+        maxLines: 2,
+        onChanged: (_) => setState(() {}),
+        decoration: const InputDecoration(
+          labelText: 'Alasan (dikirim ke pelanggan)',
+          hintText: 'Contoh: Sudah ada jadwal lain di hari itu',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        TextButton(
+          key: const Key('kirim-tolak-jadwal'),
+          onPressed: valid
+              ? () => Navigator.of(context).pop(_isian.text.trim())
+              : null,
+          style: TextButton.styleFrom(foregroundColor: AppColors.merah),
+          child: const Text('Tolak Jadwal'),
+        ),
+      ],
     );
   }
 }
