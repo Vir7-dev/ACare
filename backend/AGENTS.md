@@ -43,7 +43,7 @@ API dan panel Admin untuk aplikasi pemesanan servis AC ACare.
 | `POST /api/pesanan/{id}/foto-kondisi` | Pelanggan, multipart `foto` (jpg/png ≤ 5 MB), maks. 3 per pesanan (`foto_kondisi_penuh`), ditolak setelah pesanan selesai/batal (`pesanan_berakhir`); tampil di `foto_kondisi` pesanan dan `foto` (tahap `kondisi`) di tawaran/pekerjaan teknisi |
 | `GET /api/pesanan/{id}/foto/{idFoto}` | Foto (disk privat), untuk pelanggan pemilik & teknisinya; teknisi yang sedang ditawari boleh membuka foto `kondisi` |
 | `GET/POST /api/pesanan/{id}/pesan` | Chat pelanggan ↔ teknisi pesanan itu (lainnya 404). `GET ?setelah={idPesan}` hanya pesan lebih baru + `bisa_kirim`; pesan lawan ditandai dibaca. `POST isi` (≤ 1000) hanya saat teknisi menuju lokasi s.d. menunggu pelunasan (`chat_ditutup`), lawan bicara diberi notifikasi `pesan` |
-| `PUT /api/teknisi/status`, `PUT /api/teknisi/lokasi` | Online/offline (online wajib kirim lokasi), lokasi berkala (aplikasi: tiap 15 detik saat menuju lokasi, selain itu tiap 5 menit); pelanggan melihat `teknisi.lokasi` selama `menuju_lokasi`/`tiba` |
+| `PUT /api/teknisi/status`, `PUT /api/teknisi/lokasi` | Online/offline (online wajib kirim lokasi), lokasi berkala (aplikasi: tiap 15 detik saat menuju lokasi, selain itu tiap 5 menit); pelanggan melihat `teknisi.lokasi` selama `menuju_lokasi`/`tiba`; saat `menuju_lokasi` ditambah `lokasi.rute` (`jarak_meter`, `durasi_detik`, `titik` [lat,lng]) dari OSRM (`App\Services\Rute`), null bila OSRM gagal |
 | `GET /api/teknisi/tawaran`, `POST /api/teknisi/tawaran/{id}/terima\|tolak` | Tawaran 30 detik ke teknisi terdekat |
 | `GET /api/teknisi/pekerjaan`, `POST /api/teknisi/pekerjaan/{id}/tiba\|pengecekan\|foto-pemeriksaan\|biaya\|tanpa-biaya\|selesai` | Langkah kerja teknisi, harus berurutan (409 bila tidak) |
 | `GET /api/teknisi/dompet`, `GET /api/teknisi/riwayat`, `POST /api/teknisi/pencairan` | Saldo (`Teknisi::saldo()`), pendapatan hari ini (WIB), rekening, riwayat pencairan; riwayat pekerjaan selesai dari `pendapatan`; pencairan `nominal` min. 50.000 dan ≤ saldo (`saldo_tidak_cukup`), butuh rekening lengkap (`rekening_belum_lengkap`), rekening disalin ke pengajuan |
@@ -85,6 +85,12 @@ API dan panel Admin untuk aplikasi pemesanan servis AC ACare.
   setelah transaksi selesai dan setelah respons dikirim (tanpa queue
   worker). Token perangkat yang ditolak FCM dihapus otomatis. Test tidak
   pernah memakai kunci asli (dikosongkan di `phpunit.xml`).
+- Rute jalan teknisi → pelanggan lewat OSRM (`App\Services\Rute`): bawaan
+  server demo publik `router.project-osrm.org` (tanpa kunci API, ±1
+  permintaan/detik, hanya untuk pengembangan), ganti lewat `RUTE_OSRM_URL`,
+  matikan dengan `RUTE_AKTIF=false`. Hasil disimpan di cache 120 detik per
+  pasangan titik (dibulatkan ±11 m). Test mematikannya di `phpunit.xml` dan
+  memakai `Http::fake`.
 - Batas waktu diperiksa setiap permintaan API dan oleh `pesanan:proses`
   (scheduler tiap menit). Lokal: `php artisan schedule:work`.
 

@@ -70,10 +70,16 @@ class _TrackingTeknisiPageState extends State<TrackingTeknisiPage> {
     );
   }
 
-  /// Perkiraan waktu tiba dari jarak lurus teknisi ke pelanggan, dengan
-  /// kecepatan rata-rata motor di dalam kota.
+  /// Perkiraan waktu tiba: dari rute jalan (OSRM) bila ada, bila tidak
+  /// dari jarak lurus dengan kecepatan rata-rata motor di dalam kota.
   String get _estimasi {
     if (_p.statusServer == 'tiba') return 'Teknisi sudah tiba';
+    final durasi = _p.durasiRuteDetik;
+    final jarak = _p.jarakRuteMeter;
+    if (durasi != null && jarak != null) {
+      final menit = math.max(1, (durasi / 60).round());
+      return '± $menit menit lagi (${(jarak / 1000).toStringAsFixed(1)} km)';
+    }
     final a = _p.lokasiTeknisi;
     final b = _p.lokasiPelanggan;
     if (a == null || b == null) return 'Menunggu lokasi teknisi';
@@ -193,6 +199,7 @@ class _TrackingTeknisiPageState extends State<TrackingTeknisiPage> {
               key: ValueKey(_p.lokasiTeknisi != null),
               teknisi: _p.lokasiTeknisi,
               pelanggan: _p.lokasiPelanggan,
+              rute: _p.ruteTeknisi,
               sudahTiba: _p.statusServer == 'tiba',
             ),
           ),
@@ -236,11 +243,15 @@ class _PetaTeknisi extends StatelessWidget {
   final LatLng? pelanggan;
   final bool sudahTiba;
 
+  /// Titik rute jalan dari server; kosong = garis lurus putus-putus.
+  final List<LatLng> rute;
+
   const _PetaTeknisi({
     super.key,
     required this.teknisi,
     required this.pelanggan,
     required this.sudahTiba,
+    this.rute = const [],
   });
 
   /// Batam Centre, bila alamat pelanggan tidak punya titik.
@@ -254,7 +265,7 @@ class _PetaTeknisi extends StatelessWidget {
         ? MapOptions(initialCenter: tujuan, initialZoom: 15)
         : MapOptions(
             initialCameraFit: CameraFit.bounds(
-              bounds: LatLngBounds.fromPoints([posisi, tujuan]),
+              bounds: LatLngBounds.fromPoints([posisi, tujuan, ...rute]),
               padding: const EdgeInsets.fromLTRB(60, 100, 60, 60),
               maxZoom: 16,
             ),
@@ -276,12 +287,15 @@ class _PetaTeknisi extends StatelessWidget {
         if (posisi != null && !sudahTiba)
           PolylineLayer(
             polylines: [
-              Polyline(
-                points: [posisi, tujuan],
-                strokeWidth: 4,
-                color: AppColors.biru,
-                pattern: StrokePattern.dashed(segments: const [10, 8]),
-              ),
+              if (rute.length >= 2)
+                Polyline(points: rute, strokeWidth: 5, color: AppColors.biru)
+              else
+                Polyline(
+                  points: [posisi, tujuan],
+                  strokeWidth: 4,
+                  color: AppColors.biru,
+                  pattern: StrokePattern.dashed(segments: const [10, 8]),
+                ),
             ],
           ),
         MarkerLayer(

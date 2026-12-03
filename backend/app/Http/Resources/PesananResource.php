@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use App\Models\DetailPesanan;
 use App\Models\Pembayaran;
 use App\Models\Pesanan;
+use App\Services\Rute;
 use App\Services\Xendit;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -85,6 +86,14 @@ class PesananResource extends JsonResource
                         'latitude' => (float) $teknisi->latitude,
                         'longitude' => (float) $teknisi->longitude,
                         'diperbarui_pada' => $teknisi->lokasi_diperbarui_pada?->toIso8601String(),
+                        // Rute jalan + perkiraan waktu (OSRM); null = pakai garis lurus.
+                        'rute' => $this->status_pesanan === Pesanan::MENUJU_LOKASI
+                            && $this->lokasi?->latitude !== null
+                            ? app(Rute::class)->hitung(
+                                (float) $teknisi->latitude, (float) $teknisi->longitude,
+                                (float) $this->lokasi->latitude, (float) $this->lokasi->longitude,
+                            )
+                            : null,
                     ] : null,
             ] : null,
             'pencarian' => [

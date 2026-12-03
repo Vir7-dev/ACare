@@ -105,6 +105,12 @@ class PesananPelanggan {
 
   /// Titik alamat pelanggan untuk pesanan ini.
   final LatLng? lokasiPelanggan;
+
+  /// Rute jalan teknisi -> pelanggan dari server (OSRM); kosong bila
+  /// tidak tersedia (peta memakai garis lurus).
+  final List<LatLng> ruteTeknisi;
+  final int? jarakRuteMeter;
+  final int? durasiRuteDetik;
   final String? rating;
   final int? jumlahUlasan;
   final Duration? estimasiTiba;
@@ -153,6 +159,9 @@ class PesananPelanggan {
     this.idFotoKondisi = const [],
     this.lokasiTeknisi,
     this.lokasiPelanggan,
+    this.ruteTeknisi = const [],
+    this.jarakRuteMeter,
+    this.durasiRuteDetik,
     this.rating,
     this.jumlahUlasan,
     this.estimasiTiba,
@@ -184,6 +193,7 @@ class PesananPelanggan {
     final waktuJson = j['waktu'] as Map<String, dynamic>? ?? const {};
     final alamat = j['alamat'] as Map<String, dynamic>?;
     final teknisi = j['teknisi'] as Map<String, dynamic>?;
+    final rute = (teknisi?['lokasi'] as Map?)?['rute'] as Map?;
     final detail = j['detail_layanan'];
     return PesananPelanggan(
       id: j['id'] as int?,
@@ -221,6 +231,13 @@ class PesananPelanggan {
       ],
       lokasiTeknisi: _titik(teknisi?['lokasi']),
       lokasiPelanggan: _titik(alamat),
+      ruteTeknisi: [
+        for (final t in (rute?['titik'] as List? ?? const []))
+          if (t is List && t.length == 2)
+            LatLng((t[0] as num).toDouble(), (t[1] as num).toDouble()),
+      ],
+      jarakRuteMeter: (rute?['jarak_meter'] as num?)?.toInt(),
+      durasiRuteDetik: (rute?['durasi_detik'] as num?)?.toInt(),
       biayaPerbaikan: [
         for (final r in rincian)
           if (r['jenis'] != 'layanan')
@@ -353,6 +370,9 @@ class PesananPelanggan {
       idFotoKondisi: idFotoKondisi,
       lokasiTeknisi: lokasiTeknisi,
       lokasiPelanggan: lokasiPelanggan,
+      ruteTeknisi: ruteTeknisi,
+      jarakRuteMeter: jarakRuteMeter,
+      durasiRuteDetik: durasiRuteDetik,
     );
   }
 }

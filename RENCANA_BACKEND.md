@@ -13,7 +13,7 @@ FCM, dompet dan pencairan teknisi, panel Admin.
 |---|---|---|---|
 | 6 | Chat dua arah | `GET/POST /api/pesanan/{id}/pesan`, notifikasi pesan baru; aplikasi memeriksa pesan baru tiap 3 detik | **100%** (backend + mobile) |
 | 7 | Foto kondisi AC | `POST /api/pesanan/{id}/foto-kondisi` (maks. 3), tampil di tawaran dan pekerjaan teknisi | **100%** (backend + mobile) |
-| 8 | Lacak teknisi langsung | Posisi teknisi dikirim tiap 15 detik saat menuju lokasi; peta pelanggan memakai posisi asli + estimasi tiba dari jarak | **100%** (backend + mobile) |
+| 8 | Lacak teknisi langsung | Posisi teknisi dikirim tiap 15 detik saat menuju lokasi; rute mengikuti jalan dan estimasi waktu dari OSRM (cadangan: garis lurus) | **100%** (backend + mobile) |
 | 9 | Pesan jadwal ke teknisi yang sama | Pesanan pertama hanya "pesan sekarang"; setelah selesai, pelanggan bisa menjadwalkan servis ke teknisi itu | 0% (alur perlu disepakati) |
 
 ### Pertanyaan untuk tahap 9
@@ -42,6 +42,10 @@ FCM, dompet dan pencairan teknisi, panel Admin.
 | 11 | Persiapan rilis | Server HTTPS, cron `schedule:run`, kunci Xendit live + URL webhook, konfigurasi email, cadangan database, `APP_DEBUG=false` | 0% |
 
 ## Catatan lain
+
+- Pelacakan: masih polling (posisi tiap 15 detik), aplikasi teknisi harus
+  terbuka (belum ada lokasi latar belakang), OSRM memakai server demo
+  publik (profil mobil). Cukup untuk tugas semester.
 
 - Saat pelanggan ganti metode bayar, kode VA/QR lama masih bisa dibayar
   (webhook tetap dikenali lewat `reference_id`).

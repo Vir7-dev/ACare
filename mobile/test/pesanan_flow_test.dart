@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
@@ -267,6 +268,31 @@ void main() {
       tester.widget<Text>(find.byKey(const Key('estimasi-tiba'))).data,
       'Teknisi sudah tiba',
     );
+  });
+
+  testWidgets('Tracking: rute jalan dan estimasi dari server (OSRM)', (
+    tester,
+  ) async {
+    final p = await server().buatPesananUji(status: 'menuju_lokasi');
+    (server().pesanan.last['teknisi'] as Map)['lokasi'] = {
+      'latitude': 1.0636,
+      'longitude': 103.9806,
+      'rute': {
+        'jarak_meter': 3120,
+        'durasi_detik': 430,
+        'titik': [
+          [1.0636, 103.9806],
+          [1.0550, 103.9790],
+          [1.0436, 103.9806],
+        ],
+      },
+    };
+    await buka(tester, TrackingTeknisiPage(pesanan: p));
+    await periksa(tester);
+
+    expect(find.text('± 7 menit lagi (3.1 km)'), findsOneWidget);
+    final garis = tester.widget<PolylineLayer>(find.byType(PolylineLayer));
+    expect(garis.polylines.single.points, hasLength(3));
   });
 
   testWidgets('Tracking pindah ke detail saat teknisi mulai pengecekan', (

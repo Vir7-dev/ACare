@@ -11,6 +11,7 @@ use App\Models\Pesanan;
 use Database\Seeders\LayananSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -342,6 +343,57 @@ class AlurTeknisiApiTest extends TestCase
         $this->sebagai($this->pelanggan)->getJson("/api/pesanan/{$id}/pesan")->assertOk()
             ->assertJsonPath('bisa_kirim', false)
             ->assertJsonCount(1, 'data');
+    }
+
+    public function test_rute_jalan_dari_osrm_ditampilkan_dan_disimpan_sementara(): void
+    {
+        config(['services.rute.aktif' => true, 'services.rute.osrm_url' => 'https://osrm.contoh']);
+        Http::fake([
+            'osrm.contoh/route/v1/driving/*' => Http::response([
+                'code' => 'Ok',
+                'routes' => [[
+                    'distance' => 2345.6,
+                    'duration' => 412.3,
+                    'geometry' => ['type' => 'LineString', 'coordinates' => [
+                        [104.045, 1.135], [104.048, 1.131], [104.053, 1.1283],
+                    ]],
+                ]],
+            ]),
+        ]);
+        $a = $this->teknisi('andi', 1.135, 104.045);
+        $id = $this->pesanDanBayar();
+        $this->sebagai($a)->postJson("/api/teknisi/tawaran/{$id}/terima")->assertOk();
+
+        $this->sebagai($this->pelanggan)->getJson("/api/pesanan/{$id}")->assertOk()
+            ->assertJsonPath('data.teknisi.lokasi.rute.jarak_meter', 2346)
+            ->assertJsonPath('data.teknisi.lokasi.rute.durasi_detik', 412)
+            // GeoJSON [lng, lat] dibalik menjadi [lat, lng].
+            ->assertJsonPath('data.teknisi.lokasi.rute.titik.0', [1.135, 104.045])
+            ->assertJsonCount(3, 'data.teknisi.lokasi.rute.titik');
+
+        // Pemeriksaan berikutnya dengan posisi sama tidak memanggil OSRM lagi.
+        $this->sebagai($this->pelanggan)->getJson("/api/pesanan/{$id}")->assertOk();
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($r) => str_contains($r->url(), '/route/v1/driving/104.045,1.135;')
+            && $r->header('User-Agent') === ['ACare/1.0']);
+
+        // Teknisi tiba: rute tidak dihitung lagi.
+        $this->sebagai($a)->postJson("/api/teknisi/pekerjaan/{$id}/tiba")->assertOk();
+        $this->sebagai($this->pelanggan)->getJson("/api/pesanan/{$id}")
+            ->assertJsonPath('data.teknisi.lokasi.rute', null);
+    }
+
+    public function test_rute_kosong_bila_osrm_gagal(): void
+    {
+        config(['services.rute.aktif' => true, 'services.rute.osrm_url' => 'https://osrm.contoh']);
+        Http::fake(['osrm.contoh/*' => Http::response(['code' => 'NoRoute'], 400)]);
+        $a = $this->teknisi('andi', 1.135, 104.045);
+        $id = $this->pesanDanBayar();
+        $this->sebagai($a)->postJson("/api/teknisi/tawaran/{$id}/terima")->assertOk();
+
+        $this->sebagai($this->pelanggan)->getJson("/api/pesanan/{$id}")->assertOk()
+            ->assertJsonPath('data.teknisi.lokasi.latitude', 1.135)
+            ->assertJsonPath('data.teknisi.lokasi.rute', null);
     }
 
     public function test_tawaran_kedaluwarsa_tidak_bisa_diterima(): void
