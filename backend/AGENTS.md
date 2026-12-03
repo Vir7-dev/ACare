@@ -43,6 +43,10 @@ API dan panel Admin untuk aplikasi pemesanan servis AC ACare.
 | `POST /api/pesanan/{id}/foto-kondisi` | Pelanggan, multipart `foto` (jpg/png ≤ 5 MB), maks. 3 per pesanan (`foto_kondisi_penuh`), ditolak setelah pesanan selesai/batal (`pesanan_berakhir`); tampil di `foto_kondisi` pesanan dan `foto` (tahap `kondisi`) di tawaran/pekerjaan teknisi |
 | `GET /api/pesanan/{id}/foto/{idFoto}` | Foto (disk privat), untuk pelanggan pemilik & teknisinya; teknisi yang sedang ditawari boleh membuka foto `kondisi` |
 | `GET/POST /api/pesanan/{id}/pesan` | Chat pelanggan ↔ teknisi pesanan itu (lainnya 404). `GET ?setelah={idPesan}` hanya pesan lebih baru + `bisa_kirim`; pesan lawan ditandai dibaca. `POST isi` (≤ 1000) hanya saat teknisi menuju lokasi s.d. menunggu pelunasan (`chat_ditutup`), lawan bicara diberi notifikasi `pesan` |
+| `POST /api/pesanan/{id}/ulasan` | Pelanggan, pesanan `selesai` (`pesanan_belum_selesai`), sekali (`sudah_diulas`): `rating` 1–5, `ulasan` ≤ 500, `tag[]`; teknisi diberi notifikasi `ulasan_baru`; tampil di `ulasan` pesanan dan rating riwayat teknisi (kecuali disembunyikan Admin) |
+| `POST /api/pesanan/{id}/refund` | Pelanggan, pesanan `dibatalkan` dengan pembayaran `tertahan` (`tidak_bisa_refund`): `nama_bank`, `no_rekening` (angka 5–30), `atas_nama`; satu pengajuan aktif (`refund_sudah_diajukan`, boleh ulang setelah ditolak); status di `refund` pesanan |
+| `GET/POST /api/pengaduan` | Pelanggan & teknisi: riwayat pengaduan sendiri; kirim `jenis_pengaduan`, `deskripsi` ≤ 1000, `id_pesanan` opsional (harus miliknya), `bukti[]` maks. 3 jpg/png ≤ 5 MB (disk privat `pengaduan/{id}`) |
+| `GET /api/notifikasi`, `POST /api/notifikasi/{id}/dibaca`, `POST /api/notifikasi/dibaca-semua` | Kotak notifikasi (100 terbaru + `belum_dibaca`) dari tabel `notifikasi` yang diisi `Pemberitahu` |
 | `PUT /api/teknisi/status`, `PUT /api/teknisi/lokasi` | Online/offline (online wajib kirim lokasi), lokasi berkala (aplikasi: tiap 15 detik saat menuju lokasi, selain itu tiap 5 menit); pelanggan melihat `teknisi.lokasi` selama `menuju_lokasi`/`tiba`; saat `menuju_lokasi` ditambah `lokasi.rute` (`jarak_meter`, `durasi_detik`, `titik` [lat,lng]) dari OSRM (`App\Services\Rute`), null bila OSRM gagal |
 | `GET /api/teknisi/tawaran`, `POST /api/teknisi/tawaran/{id}/terima\|tolak` | Tawaran 30 detik ke teknisi terdekat |
 | `GET /api/teknisi/pekerjaan`, `POST /api/teknisi/pekerjaan/{id}/tiba\|pengecekan\|foto-pemeriksaan\|biaya\|tanpa-biaya\|selesai` | Langkah kerja teknisi, harus berurutan (409 bila tidak) |
@@ -85,6 +89,13 @@ API dan panel Admin untuk aplikasi pemesanan servis AC ACare.
   setelah transaksi selesai dan setelah respons dikirim (tanpa queue
   worker). Token perangkat yang ditolak FCM dihapus otomatis. Test tidak
   pernah memakai kunci asli (dikosongkan di `phpunit.xml`).
+- Admin Pencairan & Refund: `referensi_transfer` disimpan saat "Selesai
+  Ditransfer"; refund selesai mengubah pembayaran `tertahan` →
+  `dikembalikan` (kembali bila dipulihkan); pemohon diberi notifikasi
+  (`pencairan`/`refund`) saat disetujui, ditransfer, atau ditolak.
+- Admin Moderasi Ulasan memakai tabel `rating_ulasan` (`ditampilkan`,
+  `alasan_disembunyikan`), kode tampilan `ULS-{id_rating 6 digit}`.
+- Dashboard Admin mengelompokkan pesanan per jam/hari dalam WIB.
 - Rute jalan teknisi → pelanggan lewat OSRM (`App\Services\Rute`): bawaan
   server demo publik `router.project-osrm.org` (tanpa kunci API, ±1
   permintaan/detik, hanya untuk pengembangan), ganti lewat `RUTE_OSRM_URL`,

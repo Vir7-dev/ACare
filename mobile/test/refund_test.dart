@@ -7,6 +7,8 @@ import 'package:acare_mobile/services/refund_service.dart';
 
 import 'support/server_palsu.dart';
 
+ServerPalsu s0() => ServerPalsu.aktif;
+
 void main() {
   setUpAll(() async => initializeDateFormatting('id_ID'));
   setUp(RefundService.instance.reset);
@@ -38,17 +40,17 @@ void main() {
       statusBayar: 'kedaluwarsa',
       alasan: 'Pembayaran tidak diselesaikan',
     ); // #AC-000102
-    RefundService.instance.pengajuan.value = {
-      '#AC-000101': PengajuanRefund(
-        kodePesanan: '#AC-000101',
-        nominal: 100000,
-        tujuan: TujuanRefund.eWallet,
-        namaBank: 'DANA',
-        nomor: '081234567890',
-        atasNama: 'Pelanggan Contoh',
-        diajukanPada: DateTime(2026, 10, 1, 18),
-        status: StatusRefund.selesai,
-      ),
+    // Refund pesanan #AC-000101 sudah ditransfer Admin (data server).
+    s.pesanan.firstWhere((p) => p['kode'] == 'AC-000101')['refund'] = {
+      'id': 9,
+      'status': 'selesai_ditransfer',
+      'nominal': 100000,
+      'nama_bank': 'DANA',
+      'no_rekening': '081234567890',
+      'atas_nama': 'Pelanggan Contoh',
+      'alasan_penolakan': null,
+      'referensi_transfer': 'TF-DANA-01',
+      'diajukan_pada': DateTime(2026, 10, 1, 18).toIso8601String(),
     };
     await ServerPalsu.masukPelanggan();
     await tester.pumpWidget(
@@ -109,6 +111,12 @@ void main() {
     expect(find.text('Refund: Menunggu diproses Admin'), findsOneWidget);
     expect(find.text('Ajukan Refund'), findsNothing);
     expect(RefundService.instance.untuk('#AC-000100')?.namaBank, 'DANA');
+    // Tersimpan di server.
+    expect(
+      (s0().pesanan.firstWhere((p) => p['kode'] == 'AC-000100')['refund']
+          as Map)['status'],
+      'menunggu',
+    );
   });
 
   testWidgets('Detail pembatalan menampilkan tujuan dan status refund', (

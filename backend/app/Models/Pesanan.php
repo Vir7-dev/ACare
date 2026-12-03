@@ -251,6 +251,14 @@ class Pesanan extends Model
         return $this->hasOne(RatingUlasan::class, 'id_pesanan', 'id_pesanan');
     }
 
+    /** Pengajuan refund pelanggan untuk pesanan ini (terbaru dulu). */
+    public function refund(): HasMany
+    {
+        return $this->hasMany(PengajuanDana::class, 'id_pesanan', 'id_pesanan')
+            ->where('jenis', PengajuanDana::REFUND)
+            ->latest('id_pengajuan');
+    }
+
     public function pendapatan(): HasOne
     {
         return $this->hasOne(Pendapatan::class, 'id_pesanan', 'id_pesanan');

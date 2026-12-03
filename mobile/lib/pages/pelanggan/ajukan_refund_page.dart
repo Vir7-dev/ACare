@@ -7,6 +7,7 @@ import '../../models/pesanan.dart';
 import '../../services/refund_service.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/validasi_form.dart';
+import '../../widgets/indikator_tombol.dart';
 
 /// Pelanggan mengajukan pengembalian biaya awal yang tertahan karena
 /// pesanan dibatalkan (UC-17). Dana ditransfer manual oleh Admin ke
@@ -30,6 +31,7 @@ class _AjukanRefundPageState extends State<AjukanRefundPage>
   final _atasNama = TextEditingController();
   TujuanRefund _tujuan = TujuanRefund.rekening;
   String? _bank;
+  bool _mengirim = false;
 
   List<String> get _pilihan => _tujuan == TujuanRefund.rekening
       ? RefundService.daftarBank
@@ -42,25 +44,26 @@ class _AjukanRefundPageState extends State<AjukanRefundPage>
     super.dispose();
   }
 
-  void _kirim() {
-    if (!_formKey.currentState!.validate()) return;
-    final galat = RefundService.instance.ajukan(
-      PengajuanRefund(
-        kodePesanan: widget.pesanan.kode,
-        nominal: widget.pesanan.totalBiaya,
-        tujuan: _tujuan,
-        namaBank: _bank!,
-        nomor: _nomor.text.trim(),
-        atasNama: _atasNama.text.trim(),
-        diajukanPada: DateTime.now(),
-      ),
+  Future<void> _kirim() async {
+    if (!_formKey.currentState!.validate() || _mengirim) return;
+    final id = widget.pesanan.id;
+    if (id == null) return;
+    setState(() => _mengirim = true);
+    final galat = await RefundService.instance.ajukan(
+      idPesanan: id,
+      kodePesanan: widget.pesanan.kode,
+      namaBank: _bank!,
+      nomor: _nomor.text.trim(),
+      atasNama: _atasNama.text.trim(),
     );
+    if (!mounted) return;
+    setState(() => _mengirim = false);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(content: Text(galat ?? 'Pengajuan refund berhasil dikirim')),
       );
-    Navigator.of(context).pop();
+    if (galat == null) Navigator.of(context).pop(true);
   }
 
   @override
@@ -182,9 +185,13 @@ class _AjukanRefundPageState extends State<AjukanRefundPage>
         child: SizedBox(
           height: 48,
           child: FilledButton(
-            onPressed: formValid ? _kirim : null,
+            onPressed: formValid && !_mengirim ? _kirim : null,
             style: FilledButton.styleFrom(backgroundColor: AppColors.biru),
-            child: const Text('Kirim Pengajuan'),
+            child: LabelTombol(
+              teks: 'Kirim Pengajuan',
+              teksProses: 'Mengirim...',
+              memproses: _mengirim,
+            ),
           ),
         ),
       ),

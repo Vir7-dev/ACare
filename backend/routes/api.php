@@ -4,12 +4,16 @@ use App\Http\Controllers\Api\AlamatController;
 use App\Http\Controllers\Api\AutentikasiController;
 use App\Http\Controllers\Api\DompetController;
 use App\Http\Controllers\Api\LayananController;
+use App\Http\Controllers\Api\NotifikasiController;
 use App\Http\Controllers\Api\PembayaranController;
+use App\Http\Controllers\Api\PengaduanController;
 use App\Http\Controllers\Api\PerangkatController;
 use App\Http\Controllers\Api\PesananController;
 use App\Http\Controllers\Api\PesanController;
 use App\Http\Controllers\Api\ProfilController;
+use App\Http\Controllers\Api\RefundController;
 use App\Http\Controllers\Api\TeknisiController;
+use App\Http\Controllers\Api\UlasanController;
 use App\Http\Controllers\Api\XenditWebhookController;
 use Illuminate\Support\Facades\Route;
 
@@ -39,6 +43,13 @@ Route::middleware(['auth:sanctum', 'akun.aktif'])->group(function () {
 
     Route::get('/layanan', [LayananController::class, 'index'])->name('api.layanan');
 
+    // Kotak notifikasi dan pengaduan (pelanggan & teknisi).
+    Route::get('/notifikasi', [NotifikasiController::class, 'index'])->name('api.notifikasi');
+    Route::post('/notifikasi/dibaca-semua', [NotifikasiController::class, 'bacaSemua'])->name('api.notifikasi.baca-semua');
+    Route::post('/notifikasi/{id}/dibaca', [NotifikasiController::class, 'baca'])->whereNumber('id')->name('api.notifikasi.baca');
+    Route::get('/pengaduan', [PengaduanController::class, 'index'])->name('api.pengaduan');
+    Route::post('/pengaduan', [PengaduanController::class, 'store'])->middleware('throttle:10,1')->name('api.pengaduan.kirim');
+
     Route::middleware('peran:pelanggan')->group(function () {
         Route::get('/alamat', [AlamatController::class, 'index'])->name('api.alamat');
         Route::post('/alamat', [AlamatController::class, 'store'])->name('api.alamat.simpan');
@@ -50,6 +61,8 @@ Route::middleware(['auth:sanctum', 'akun.aktif'])->group(function () {
         Route::get('/pesanan/{id}', [PesananController::class, 'show'])->whereNumber('id')->name('api.pesanan.detail');
         Route::post('/pesanan/{id}/batal', [PesananController::class, 'batal'])->whereNumber('id')->name('api.pesanan.batal');
         Route::post('/pesanan/{id}/biaya', [PesananController::class, 'biaya'])->whereNumber('id')->name('api.pesanan.biaya');
+        Route::post('/pesanan/{id}/ulasan', [UlasanController::class, 'store'])->whereNumber('id')->name('api.pesanan.ulasan');
+        Route::post('/pesanan/{id}/refund', [RefundController::class, 'store'])->whereNumber('id')->name('api.pesanan.refund');
         Route::post('/pesanan/{id}/foto-kondisi', [PesananController::class, 'fotoKondisi'])->whereNumber('id')->name('api.pesanan.foto-kondisi');
         Route::post('/pesanan/{id}/pembayaran/{idPembayaran}/bayar', [PembayaranController::class, 'bayar'])
             ->whereNumber(['id', 'idPembayaran'])->middleware('throttle:20,1')->name('api.pesanan.bayar');

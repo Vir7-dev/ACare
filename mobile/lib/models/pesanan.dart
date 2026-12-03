@@ -17,6 +17,9 @@ class Pesanan {
   /// yang belum dibayar tidak punya dana untuk dikembalikan.
   final bool danaTertahan;
 
+  /// Rating ulasan pelanggan (1-5); `null` bila belum diulas.
+  final int? ratingUlasan;
+
   const Pesanan({
     this.id,
     required this.kode,
@@ -28,6 +31,7 @@ class Pesanan {
     required this.status,
     this.alasanBatal,
     this.danaTertahan = true,
+    this.ratingUlasan,
   });
 
   /// Dari `PesananResource` (status `selesai` atau `dibatalkan`).
@@ -71,6 +75,7 @@ class Pesanan {
       status: batal ? StatusPesanan.dibatalkan : StatusPesanan.selesai,
       alasanBatal: j['alasan_pembatalan'] as String?,
       danaTertahan: tertahan.isNotEmpty,
+      ratingUlasan: ((j['ulasan'] as Map?)?['rating'] as num?)?.toInt(),
     );
   }
 }

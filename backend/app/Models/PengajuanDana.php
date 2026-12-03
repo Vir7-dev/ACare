@@ -28,7 +28,7 @@ class PengajuanDana extends Model
 
     protected $fillable = [
         'jenis', 'id_pemohon', 'id_pesanan', 'nominal', 'nama_bank', 'no_rekening', 'atas_nama',
-        'alasan', 'status', 'alasan_penolakan', 'id_admin', 'diproses_pada',
+        'alasan', 'status', 'alasan_penolakan', 'referensi_transfer', 'id_admin', 'diproses_pada',
     ];
 
     protected function casts(): array

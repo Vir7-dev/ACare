@@ -611,6 +611,13 @@ class ServerPalsu {
   /// Jeda setiap respons, untuk menguji tampilan saat menunggu server.
   Duration jeda = Duration.zero;
 
+  /// Notifikasi tersimpan: `id`, `id_penerima`, `judul`, `isi`, `tipe`,
+  /// `dibaca`, `dibuat_pada`.
+  final List<Map<String, dynamic>> notifikasi = [];
+
+  /// Pengaduan yang dikirim lewat aplikasi.
+  final List<Map<String, dynamic>> pengaduan = [];
+
   /// Pesan chat per id pesanan.
   final Map<int, List<Map<String, dynamic>>> chat = {};
   int _idChat = 0;
@@ -998,6 +1005,136 @@ class ServerPalsu {
     }
 
     final rute = '${r.method} $path';
+
+    // Kotak notifikasi.
+    if (rute == 'GET /notifikasi') {
+      final milik = notifikasi.where((n) => n['id_penerima'] == saya['id']);
+      return _json(200, {
+        'data': [
+          for (final n in milik.toList().reversed)
+            {
+              'id': n['id'],
+              'judul': n['judul'],
+              'isi': n['isi'],
+              'tipe': n['tipe'],
+              'dibaca': n['dibaca'] == true,
+              'dibuat_pada': n['dibuat_pada'],
+            },
+        ],
+        'belum_dibaca': milik.where((n) => n['dibaca'] != true).length,
+      });
+    }
+    if (rute == 'POST /notifikasi/dibaca-semua') {
+      for (final n in notifikasi.where((n) => n['id_penerima'] == saya['id'])) {
+        n['dibaca'] = true;
+      }
+      return _json(200, {'message': 'OK'});
+    }
+    final cocokNotif = RegExp(r'^POST /notifikasi/(\d+)/dibaca$')
+        .firstMatch(rute);
+    if (cocokNotif != null) {
+      final n = notifikasi
+          .where(
+            (n) =>
+                n['id'] == int.parse(cocokNotif.group(1)!) &&
+                n['id_penerima'] == saya['id'],
+          )
+          .firstOrNull;
+      if (n == null) return _json(404, {'message': 'Data tidak ditemukan.'});
+      n['dibaca'] = true;
+      return _json(200, {'message': 'OK'});
+    }
+
+    // Pengaduan.
+    if (rute == 'GET /pengaduan') {
+      return _json(200, {
+        'data': [
+          for (final a in pengaduan.reversed)
+            if (a['id_pelapor'] == saya['id']) a,
+        ],
+      });
+    }
+    if (rute == 'POST /pengaduan') {
+      final jenis = '${isi['jenis_pengaduan'] ?? ''}'.trim();
+      final deskripsi = '${isi['deskripsi'] ?? ''}'.trim();
+      if (jenis.isEmpty || deskripsi.isEmpty) {
+        return _galat({'deskripsi': 'Ceritakan kronologi kendala.'});
+      }
+      final baru = {
+        'id': pengaduan.length + 1,
+        'id_pelapor': saya['id'],
+        'id_pesanan': int.tryParse('${isi['id_pesanan'] ?? ''}'),
+        'jenis': jenis,
+        'deskripsi': deskripsi,
+        'jumlah_bukti': _jumlahBerkas(r),
+        'status': 'diajukan',
+        'label_status': 'Menunggu ditinjau',
+      };
+      pengaduan.add(baru);
+      return _json(201, {'data': baru});
+    }
+
+    // Ulasan dan refund pesanan pelanggan.
+    final cocokLayanan = RegExp(r'^POST /pesanan/(\d+)/(ulasan|refund)$')
+        .firstMatch(rute);
+    if (cocokLayanan != null) {
+      final p = pesanan
+          .where(
+            (x) =>
+                x['id'] == int.parse(cocokLayanan.group(1)!) &&
+                x['id_pelanggan'] == saya['id'],
+          )
+          .firstOrNull;
+      if (p == null) return _json(404, {'message': 'Data tidak ditemukan.'});
+      if (cocokLayanan.group(2) == 'ulasan') {
+        if (p['status'] != 'selesai') {
+          return _json(409, {
+            'message': 'Ulasan bisa diberikan setelah pesanan selesai.',
+            'kode': 'pesanan_belum_selesai',
+          });
+        }
+        if (p['ulasan'] != null) {
+          return _json(409, {
+            'message': 'Kamu sudah memberi ulasan untuk pesanan ini.',
+            'kode': 'sudah_diulas',
+          });
+        }
+        p['ulasan'] = {
+          'rating': isi['rating'],
+          'ulasan': isi['ulasan'],
+          'tag': isi['tag'] ?? [],
+        };
+        return _json(200, {'data': p});
+      }
+      final tertahan = (p['pembayaran'] as List)
+          .where((b) => b['status'] == 'tertahan')
+          .fold<int>(0, (a, b) => a + (b['jumlah'] as int));
+      if (p['status'] != 'dibatalkan' || tertahan <= 0) {
+        return _json(409, {
+          'message': 'Refund hanya untuk pesanan batal yang dananya tertahan.',
+          'kode': 'tidak_bisa_refund',
+        });
+      }
+      final lama = p['refund'] as Map?;
+      if (lama != null && lama['status'] != 'ditolak') {
+        return _json(409, {
+          'message': 'Refund untuk pesanan ini sudah diajukan.',
+          'kode': 'refund_sudah_diajukan',
+        });
+      }
+      p['refund'] = {
+        'id': 1,
+        'status': 'menunggu',
+        'nominal': tertahan,
+        'nama_bank': isi['nama_bank'],
+        'no_rekening': isi['no_rekening'],
+        'atas_nama': isi['atas_nama'],
+        'alasan_penolakan': null,
+        'referensi_transfer': null,
+        'diajukan_pada': DateTime(2026, 11, 26, 14).toIso8601String(),
+      };
+      return _json(200, {'data': p});
+    }
 
     // Chat pelanggan <-> teknisi per pesanan.
     final cocokChat = RegExp(r'^(GET|POST) /pesanan/(\d+)/pesan$')

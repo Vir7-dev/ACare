@@ -92,7 +92,28 @@ void main() {
     expect(cuci.ikon, Icons.water_drop_outlined);
   });
 
-  testWidgets('Lonceng membuka daftar notifikasi', (tester) async {
+  testWidgets('Lonceng membuka daftar notifikasi dari server', (tester) async {
+    ServerPalsu.aktif.notifikasi.addAll([
+      {
+        'id': 1,
+        'id_penerima': 1,
+        'judul': 'Pembayaran berhasil',
+        'isi': 'Pembayaran sudah kami terima.',
+        'tipe': 'pembayaran_berhasil',
+        'dibaca': true,
+        'dibuat_pada': DateTime(2026, 11, 20).toIso8601String(),
+      },
+      {
+        'id': 2,
+        'id_penerima': 1,
+        'judul': 'Waktunya servis berkala',
+        'isi': 'Sudah 3 bulan sejak servis terakhir.',
+        'tipe': 'pengingat',
+        'dibaca': false,
+        'dibuat_pada': DateTime(2026, 11, 25).toIso8601String(),
+      },
+    ]);
+    await ServerPalsu.masukPelanggan();
     await bukaShell(tester);
 
     await tester.tap(find.byIcon(Icons.notifications_none));
@@ -106,6 +127,10 @@ void main() {
     await tester.tap(find.text('Waktunya servis berkala'));
     await tester.pump();
     expect(NotifikasiService.instance.belumDibaca, 0);
+    await tester.pumpAndSettle();
+    // Tanda dibaca tersimpan di server.
+    expect(ServerPalsu.aktif.notifikasi.last['dibaca'], isTrue);
+    expect(ServerPalsu.aktif.log, contains('POST /notifikasi/2/dibaca'));
     NotifikasiService.instance.reset();
   });
 }

@@ -102,6 +102,14 @@ class PesananResource extends JsonResource
                     ?->copy()->addMinutes(Pesanan::BATAS_PENCARIAN_MENIT)->toIso8601String(),
             ],
             'bisa_dibatalkan' => $this->bisaDibatalkan(),
+            'ulasan' => $this->relationLoaded('ratingUlasan') && $this->ratingUlasan ? [
+                'rating' => $this->ratingUlasan->rating,
+                'ulasan' => $this->ratingUlasan->ulasan,
+                'tag' => $this->ratingUlasan->tag ?? [],
+                'dibuat_pada' => $this->ratingUlasan->dibuat_pada?->toIso8601String(),
+            ] : null,
+            // Pengajuan refund terbaru (pesanan batal dengan dana tertahan).
+            'refund' => $this->jsonRefund(),
             // Foto kondisi AC dari pelanggan; dibuka lewat GET /api/pesanan/{id}/foto/{idFoto}.
             'foto_kondisi' => $this->relationLoaded('fotoBukti')
                 ? $this->fotoBukti->where('tahap', 'kondisi')
@@ -141,5 +149,27 @@ class PesananResource extends JsonResource
             'url' => $p->url_pembayaran,
             'kedaluwarsa_pada' => $p->kedaluwarsa_pada->toIso8601String(),
         ];
+    }
+
+    /** @return array<string, mixed>|null */
+    private function jsonRefund(): ?array
+    {
+        if (! $this->relationLoaded('refund')) {
+            return null;
+        }
+        $r = $this->refund->first();
+
+        return $r ? [
+            'id' => $r->id_pengajuan,
+            'status' => $r->status,
+            'nominal' => (int) $r->nominal,
+            'nama_bank' => $r->nama_bank,
+            'no_rekening' => $r->no_rekening,
+            'atas_nama' => $r->atas_nama,
+            'alasan_penolakan' => $r->alasan_penolakan,
+            'referensi_transfer' => $r->referensi_transfer,
+            'diajukan_pada' => $r->dibuat_pada?->toIso8601String(),
+            'diproses_pada' => $r->diproses_pada?->toIso8601String(),
+        ] : null;
     }
 }

@@ -24,6 +24,9 @@ class Pembayaran extends Model
     /** Sudah dibayar tetapi pesanan batal: menunggu pengajuan refund. */
     public const TERTAHAN = 'tertahan';
 
+    /** Refund sudah ditransfer Admin. */
+    public const DIKEMBALIKAN = 'dikembalikan';
+
     public const CREATED_AT = 'dibuat_pada';
 
     public const UPDATED_AT = null;

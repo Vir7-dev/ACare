@@ -12,6 +12,7 @@ import '../models/tagihan_online.dart';
 import '../models/teknisi.dart';
 import 'api_client.dart';
 import 'layanan_service.dart';
+import 'refund_service.dart';
 
 /// Status ringkas pesanan pelanggan.
 enum StatusPesananPelanggan {
@@ -448,11 +449,29 @@ class OrderService {
   /// [ApiException] bila gagal.
   Future<List<Pesanan>> muatRiwayat() async {
     final res = await ApiClient.get('/pesanan');
-    return [
-      for (final j in (res['data'] as List? ?? const []))
-        if (['selesai', 'dibatalkan'].contains((j as Map)['status']))
-          Pesanan.dariJson(j as Map<String, dynamic>),
-    ];
+    final hasil = <Pesanan>[];
+    for (final j in (res['data'] as List? ?? const [])) {
+      if (!['selesai', 'dibatalkan'].contains((j as Map)['status'])) continue;
+      final p = Pesanan.dariJson(j as Map<String, dynamic>);
+      RefundService.instance.simpanDariServer(p.kode, j['refund']);
+      hasil.add(p);
+    }
+    return hasil;
+  }
+
+  /// Kirim rating & ulasan untuk pesanan selesai. Melempar [ApiException]
+  /// bila ditolak (misal sudah pernah diulas).
+  Future<void> kirimUlasan(
+    int idPesanan, {
+    required int rating,
+    String ulasan = '',
+    List<String> tag = const [],
+  }) async {
+    await ApiClient.post('/pesanan/$idPesanan/ulasan', {
+      'rating': rating,
+      if (ulasan.trim().isNotEmpty) 'ulasan': ulasan.trim(),
+      'tag': tag,
+    });
   }
 
   /// Ambil pesanan terbaru dari server dan perbarui [pesananAktif].

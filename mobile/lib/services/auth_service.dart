@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import '../models/akun.dart';
 import 'alamat_service.dart';
 import 'api_client.dart';
+import 'notifikasi_service.dart';
 import 'order_service.dart';
 import 'push_service.dart';
 import 'sesi_pengguna.dart';
@@ -74,6 +75,7 @@ class AuthService {
     try {
       await muatUlangAkun();
       unawaited(PushService.mulai());
+      _muatNotifikasi();
       return true;
     } on ApiException catch (e) {
       if (e.tanpaKoneksi || e.status >= 500) {
@@ -109,6 +111,7 @@ class AuthService {
       await _simpanAkun(Akun.dariJson(res['pengguna'] as Map<String, dynamic>));
       // Daftarkan perangkat untuk notifikasi tanpa menahan halaman.
       unawaited(PushService.mulai());
+      _muatNotifikasi();
       return const HasilMasuk(HasilLogin.berhasil);
     } on ApiException catch (e) {
       return switch (e.kode) {
@@ -265,6 +268,11 @@ class AuthService {
     await _bersihkan();
   }
 
+  /// Kotak notifikasi (lencana lonceng) dimuat tanpa menahan halaman.
+  static void _muatNotifikasi() {
+    NotifikasiService.instance.muat().catchError((Object _) {});
+  }
+
   /// Hapus sesi di perangkat (dipakai juga saat sesi berakhir).
   static Future<void> bersihkanSesi() => _bersihkan();
 
@@ -297,6 +305,7 @@ class AuthService {
     AlamatService.instance.reset();
     OrderService.instance.reset();
     TeknisiService.instance.reset();
+    NotifikasiService.instance.reset();
     await PushService.lupakan();
     await ApiClient.hapusToken();
     await ApiClient.penyimpanan.hapus(_kAkun);

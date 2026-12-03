@@ -3,12 +3,16 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Pembayaran;
 use App\Models\PengajuanDana;
 use App\Models\Pengguna;
 use App\Models\Pesanan;
+use App\Services\Pemberitahu;
+use Carbon\CarbonInterface;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class PencairanController extends Controller
 {
@@ -45,7 +49,7 @@ class PencairanController extends Controller
         };
     }
 
-    private static function formatWaktuTransfer(?\Carbon\CarbonInterface $waktu): ?string
+    private static function formatWaktuTransfer(?CarbonInterface $waktu): ?string
     {
         if (! $waktu) {
             return null;
@@ -121,7 +125,7 @@ class PencairanController extends Controller
                 'nominal' => $nominal,
                 'status' => $statusLabel,
                 'alasan' => $statusLabel === 'Ditolak' ? ($item->alasan_penolakan ?: '-') : null,
-                'referensi' => $statusLabel === 'Selesai Ditransfer' ? 'Tercatat di sistem' : null,
+                'referensi' => $statusLabel === 'Selesai Ditransfer' ? ($item->referensi_transfer ?: '-') : null,
                 'waktu_transfer' => $waktuTransfer,
             ];
         })->values()->all();
@@ -198,6 +202,7 @@ class PencairanController extends Controller
             $item->id_admin = $adminId;
             $item->diproses_pada = $sekarang;
 
+            $statusLama = $item->getOriginal('status');
             if ($statusDb === 'ditolak') {
                 $item->alasan_penolakan = trim((string) ($ubah['alasan'] ?? ''));
             } elseif ($statusDb === 'menunggu') {
@@ -206,8 +211,17 @@ class PencairanController extends Controller
             } else {
                 $item->alasan_penolakan = null;
             }
+            $item->referensi_transfer = $statusDb === 'selesai_ditransfer'
+                ? (trim((string) ($ubah['referensi'] ?? '')) ?: $item->referensi_transfer)
+                : null;
 
-            $item->save();
+            DB::transaction(function () use ($item, $statusLama, $statusDb): void {
+                $item->save();
+                $this->sesuaikanPembayaranRefund($item, $statusLama, $statusDb);
+            });
+            if ($statusLama !== $statusDb) {
+                $this->beritahuPemohon($item);
+            }
 
             $statusLabel = self::keLabelStatus($item->status);
             $referensiInput = trim((string) ($ubah['referensi'] ?? ''));
@@ -215,12 +229,53 @@ class PencairanController extends Controller
             $hasil[(string) $idPengajuan] = [
                 'status' => $statusLabel,
                 'alasan' => $statusLabel === 'Ditolak' ? $item->alasan_penolakan : null,
-                'referensi' => $statusLabel === 'Selesai Ditransfer' ? ($referensiInput !== '' ? $referensiInput : null) : null,
+                'referensi' => $statusLabel === 'Selesai Ditransfer' ? ($item->referensi_transfer ?: ($referensiInput !== '' ? $referensiInput : null)) : null,
                 'waktu_transfer' => $statusLabel === 'Selesai Ditransfer' ? self::formatWaktuTransfer($item->diproses_pada) : null,
             ];
         }
 
         return response()->json(['ok' => true, 'menunggu' => self::jumlahMenunggu(), 'catatan' => $hasil]);
+    }
+
+    /**
+     * Refund selesai ditransfer: pembayaran tertahan pesanan itu menjadi
+     * `dikembalikan`; bila dipulihkan dari selesai, kembali `tertahan`.
+     */
+    private function sesuaikanPembayaranRefund(PengajuanDana $item, ?string $lama, string $baru): void
+    {
+        if ($item->jenis !== PengajuanDana::REFUND || ! $item->id_pesanan || $lama === $baru) {
+            return;
+        }
+        $pembayaran = Pembayaran::query()->where('id_pesanan', $item->id_pesanan);
+        if ($baru === 'selesai_ditransfer') {
+            $pembayaran->where('status_pembayaran', Pembayaran::TERTAHAN)
+                ->update(['status_pembayaran' => Pembayaran::DIKEMBALIKAN]);
+        } elseif ($lama === 'selesai_ditransfer') {
+            $pembayaran->where('status_pembayaran', Pembayaran::DIKEMBALIKAN)
+                ->update(['status_pembayaran' => Pembayaran::TERTAHAN]);
+        }
+    }
+
+    /** Beri tahu teknisi/pelanggan bahwa pengajuannya diproses Admin. */
+    private function beritahuPemohon(PengajuanDana $item): void
+    {
+        $jenis = $item->jenis === PengajuanDana::REFUND ? 'Refund' : 'Pencairan';
+        $nominal = 'Rp'.number_format((float) $item->nominal, 0, ',', '.');
+        [$judul, $isi] = match ($item->status) {
+            'disetujui' => ["{$jenis} disetujui", "{$jenis} {$nominal} disetujui dan segera ditransfer."],
+            'selesai_ditransfer' => ["{$jenis} sudah ditransfer", "{$nominal} sudah ditransfer ke {$item->nama_bank} {$item->no_rekening}."
+                .($item->referensi_transfer ? " Referensi: {$item->referensi_transfer}." : '')],
+            'ditolak' => ["{$jenis} ditolak", 'Alasan: '.($item->alasan_penolakan ?: '-')],
+            default => [null, null],
+        };
+        if ($judul === null) {
+            return;
+        }
+        app(Pemberitahu::class)->kirim(
+            (int) $item->id_pemohon,
+            $item->jenis === PengajuanDana::REFUND ? 'refund' : 'pencairan',
+            $judul, $isi, $item->id_pesanan ? Pesanan::find($item->id_pesanan) : null,
+        );
     }
 
     public function index(Request $request): View

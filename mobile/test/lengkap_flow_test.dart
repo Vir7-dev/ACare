@@ -47,9 +47,18 @@ void main() {
     await tester.tap(find.text('Kirim Ulasan'));
     await tester.pumpAndSettle();
     expect(find.text('Beri Ulasan Servis'), findsNothing);
+
+    // Tersimpan di server dan kartu riwayat berganti "Sudah diulas".
+    final ulasan = ServerPalsu.aktif.pesanan.single['ulasan'] as Map;
+    expect(ulasan['rating'], 3);
+    expect(ulasan['tag'], ['Tepat Waktu']);
+    expect(find.byKey(const Key('sudah-diulas')), findsOneWidget);
+    expect(find.text('★ 3 · Sudah diulas'), findsOneWidget);
+    expect(find.text('Beri Ulasan'), findsNothing);
   });
 
-  testWidgets('Pengaduan: validasi lalu kirim', (tester) async {
+  testWidgets('Pengaduan: validasi lalu kirim ke server', (tester) async {
+    await ServerPalsu.masukPelanggan();
     await bukaShell(tester);
     await tester.tap(find.text('Riwayat').last);
     await tester.pumpAndSettle();
@@ -76,6 +85,9 @@ void main() {
     await tester.tap(find.text('Kirim Laporan Pengaduan'));
     await tester.pumpAndSettle();
     expect(find.text('Pusat Bantuan & Pengaduan'), findsNothing);
+    final aduan = ServerPalsu.aktif.pengaduan.single;
+    expect(aduan['jenis'], 'Hasil Servis Kurang Dingin');
+    expect(aduan['deskripsi'], 'Teknisi datang terlambat.');
   });
 
   testWidgets('Profil: tampil, simpan, dan keluar ke pilih peran', (

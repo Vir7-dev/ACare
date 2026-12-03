@@ -1,7 +1,7 @@
 # Rencana Pengembangan Backend ACare
 
 Persentase = perkiraan bagian yang sudah selesai (per 3 Des 2026).
-Gambaran keseluruhan backend: sekitar 75%.
+Gambaran keseluruhan backend: sekitar 90%.
 
 Sudah berjalan: autentikasi (email/HP, Sanctum), profil, alamat, katalog
 layanan, alur pesanan dan teknisi, pembayaran Xendit 2 tahap, notifikasi
@@ -29,16 +29,21 @@ FCM, dompet dan pencairan teknisi, panel Admin.
 5. Perlu pengingat untuk teknisi dan pelanggan (misal H-1 dan 1 jam
    sebelum)?
 
+## Selesai (3 Des 2026)
+
+| # | Tahap | Isi | Selesai |
+|---|---|---|---|
+| 2 | Ulasan dan rating | `POST /api/pesanan/{id}/ulasan`; kartu riwayat "★ n · Sudah diulas"; rating di riwayat teknisi; Moderasi Ulasan Admin dari database | **100%** |
+| 3 | Refund dari aplikasi | `POST /api/pesanan/{id}/refund`, status di data pesanan, boleh ajukan ulang setelah ditolak; Admin selesai → pembayaran `dikembalikan` | **100%** |
+| 4 | Pengaduan dari aplikasi | `GET/POST /api/pengaduan` dengan maks. 3 foto bukti; pilihan pesanan dari riwayat asli | **100%** |
+| 5 | Kotak notifikasi | `GET /api/notifikasi`, tandai dibaca satu/semua; lencana lonceng dimuat saat login | **100%** |
+| 10 | Perbaikan Admin | Referensi transfer tersimpan, notifikasi ke teknisi/pelanggan saat pengajuan diproses, dashboard per hari WIB | **100%** |
+
 ## Dicatat untuk nanti
 
 | # | Tahap | Isi | Selesai |
 |---|---|---|---|
 | 1 | Lupa kata sandi lewat email | `POST /api/lupa-kata-sandi` (kirim kode 6 digit, berlaku 15 menit, jawaban sama walau email tidak terdaftar) dan `POST /api/lupa-kata-sandi/atur-ulang` (`email`, `kode`, `kata_sandi`, `kata_sandi_confirmation`, cabut semua token). Tabel kode reset, batas percobaan, layanan email (lokal: `MAIL_MAILER=log`) | 0% (tampilan mobile siap) |
-| 2 | Ulasan dan rating | `POST /api/pesanan/{id}/ulasan` (rating 1–5, ulasan, tag); rating di riwayat pelanggan dan teknisi; Moderasi Ulasan Admin dari tabel `rating_ulasan` (sekarang data contoh, wilayah Admin) | 15% |
-| 3 | Refund dari aplikasi | Ajukan dan lihat status refund untuk pesanan dengan pembayaran `tertahan` (tabel `pengajuan_dana` jenis `refund`); mobile `RefundService` masih data contoh | 40% (Admin sudah) |
-| 4 | Pengaduan dari aplikasi | `POST /api/pengaduan` (jenis, deskripsi, maks 3 foto bukti), riwayat pengaduan pelanggan; halaman Pengaduan mobile masih belum terkirim ke server | 40% (Admin sudah) |
-| 5 | Kotak notifikasi | `GET /api/notifikasi`, tandai dibaca (satu/semua); tabel `notifikasi` sudah diisi `Pemberitahu`; mobile `NotifikasiService` masih data contoh | 50% |
-| 10 | Perbaikan Admin | Simpan referensi transfer pencairan (kolom baru di `pengajuan_dana`), notifikasi ke teknisi saat pencairan diproses, grafik dashboard dikelompokkan per hari WIB | 10% |
 | 11 | Persiapan rilis | Server HTTPS, cron `schedule:run`, kunci Xendit live + URL webhook, konfigurasi email, cadangan database, `APP_DEBUG=false` | 0% |
 
 ## Catatan lain

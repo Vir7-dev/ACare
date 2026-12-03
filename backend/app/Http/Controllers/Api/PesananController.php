@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\DB;
  */
 class PesananController extends Controller
 {
-    private const RELASI = ['detail.layanan', 'lokasi', 'pembayaran', 'teknisi.pengguna', 'fotoBukti'];
+    public const RELASI = ['detail.layanan', 'lokasi', 'pembayaran', 'teknisi.pengguna', 'fotoBukti', 'ratingUlasan', 'refund'];
 
     /** Batas foto kondisi AC per pesanan. */
     public const MAKS_FOTO_KONDISI = 3;

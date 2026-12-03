@@ -12,7 +12,17 @@ import '../theme/app_colors.dart';
 
 class PesananCard extends StatelessWidget {
   final Pesanan pesanan;
-  const PesananCard({super.key, required this.pesanan});
+
+  /// Dipanggil setelah ulasan/refund terkirim (riwayat dimuat ulang).
+  final VoidCallback? onBerubah;
+
+  const PesananCard({super.key, required this.pesanan, this.onBerubah});
+
+  Future<void> _buka(BuildContext context, Widget halaman) async {
+    final berubah = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => halaman));
+    if (berubah == true) onBerubah?.call();
+  }
 
   ButtonStyle get _outlineStyle => OutlinedButton.styleFrom(
     foregroundColor: AppColors.teks,
@@ -37,6 +47,10 @@ class PesananCard extends StatelessWidget {
         'Refund ke: ${refund.namaBank} ${refund.nomorSamar} '
             'a.n ${refund.atasNama}',
         'Status: ${refund.status.label}',
+        if (refund.alasanPenolakan != null)
+          'Alasan ditolak: ${refund.alasanPenolakan}',
+        if (refund.referensiTransfer != null)
+          'Referensi transfer: ${refund.referensiTransfer}',
       ],
     ];
     showDialog<void>(
@@ -192,15 +206,30 @@ class PesananCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton(
-                    style: _outlineStyle,
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => BeriUlasanPage(pesanan: pesanan),
-                      ),
-                    ),
-                    child: const Text('Beri Ulasan'),
-                  ),
+                  child: pesanan.ratingUlasan != null
+                      ? Container(
+                          key: const Key('sudah-diulas'),
+                          height: 44,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: AppColors.kuningMuda,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            '★ ${pesanan.ratingUlasan} · Sudah diulas',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.kuning,
+                            ),
+                          ),
+                        )
+                      : OutlinedButton(
+                          style: _outlineStyle,
+                          onPressed: () =>
+                              _buka(context, BeriUlasanPage(pesanan: pesanan)),
+                          child: const Text('Beri Ulasan'),
+                        ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -281,7 +310,8 @@ class PesananCard extends StatelessWidget {
                             child: const Text('Detail Pembatalan'),
                           ),
                         ),
-                        if (refund == null && pesanan.danaTertahan) ...[
+                        if ((refund == null || refund.bisaDiajukanUlang) &&
+                            pesanan.danaTertahan) ...[
                           const SizedBox(width: 8),
                           Expanded(
                             child: FilledButton(
@@ -294,13 +324,15 @@ class PesananCard extends StatelessWidget {
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                               ),
-                              onPressed: () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                      AjukanRefundPage(pesanan: pesanan),
-                                ),
+                              onPressed: () => _buka(
+                                context,
+                                AjukanRefundPage(pesanan: pesanan),
                               ),
-                              child: const Text('Ajukan Refund'),
+                              child: Text(
+                                refund == null
+                                    ? 'Ajukan Refund'
+                                    : 'Ajukan Ulang',
+                              ),
                             ),
                           ),
                         ],
