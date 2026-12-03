@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../services/auth_service.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/validasi_form.dart';
 
 /// Ubah kata sandi akun pelanggan atau teknisi (bagian dari UC-04).
 class UbahKataSandiPage extends StatefulWidget {
@@ -12,7 +13,11 @@ class UbahKataSandiPage extends StatefulWidget {
   State<UbahKataSandiPage> createState() => _UbahKataSandiPageState();
 }
 
-class _UbahKataSandiPageState extends State<UbahKataSandiPage> {
+class _UbahKataSandiPageState extends State<UbahKataSandiPage>
+    with PantauForm<UbahKataSandiPage> {
+  @override
+  GlobalKey<FormState> get kunciForm => _formKey;
+
   final _formKey = GlobalKey<FormState>();
   final _lama = TextEditingController();
   final _baru = TextEditingController();
@@ -72,6 +77,8 @@ class _UbahKataSandiPageState extends State<UbahKataSandiPage> {
       ),
       body: Form(
         key: _formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        onChanged: periksaForm,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -113,7 +120,7 @@ class _UbahKataSandiPageState extends State<UbahKataSandiPage> {
         child: SizedBox(
           height: 48,
           child: FilledButton(
-            onPressed: _memproses ? null : _simpan,
+            onPressed: _memproses || !formValid ? null : _simpan,
             style: FilledButton.styleFrom(backgroundColor: AppColors.biru),
             child: Text(_memproses ? 'Menyimpan...' : 'Simpan Kata Sandi'),
           ),

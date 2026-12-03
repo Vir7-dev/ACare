@@ -1,14 +1,18 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../../models/layanan.dart';
 import '../../services/alamat_service.dart';
 import '../../services/order_service.dart';
+import '../../services/perangkat.dart';
 import '../../services/sesi_pengguna.dart';
 import '../../theme/app_colors.dart';
 import 'kelola_alamat_page.dart';
 import 'ringkasan_pembayaran_page.dart';
+import '../../widgets/validasi_form.dart';
 
 /// Form detail pesanan: dipilih dari "Lihat Detail" atau kategori di beranda.
 ///
@@ -26,7 +30,11 @@ class BuatPesananPage extends StatefulWidget {
   State<BuatPesananPage> createState() => _BuatPesananPageState();
 }
 
-class _BuatPesananPageState extends State<BuatPesananPage> {
+class _BuatPesananPageState extends State<BuatPesananPage>
+    with PantauForm<BuatPesananPage> {
+  @override
+  GlobalKey<FormState> get kunciForm => _formKey;
+
   static const List<String> _keluhan = [
     'Tidak dingin',
     'Bocor air',
@@ -53,7 +61,11 @@ class _BuatPesananPageState extends State<BuatPesananPage> {
   bool _sekarang = true;
   DateTime? _tanggalJadwal;
   TimeOfDay? _jamJadwal;
-  String? _fotoKondisi;
+
+  /// Foto kondisi AC dari galeri (pratinjau di form).
+  // TODO(backend): kirim foto bersama pesanan (multipart) bila API siap.
+  XFile? _fotoKondisi;
+  Uint8List? _bytesFoto;
 
   String? _errorJenisAc;
   String? _errorPk;
@@ -152,13 +164,44 @@ class _BuatPesananPageState extends State<BuatPesananPage> {
     if (hasil != null && mounted) setState(() => _jamJadwal = hasil);
   }
 
-  void _tambahFoto() {
-    // TODO(image_picker): pakai Perangkat.ambilFoto() lalu tampilkan pratinjau.
-    setState(() => _fotoKondisi = 'foto_kondisi_ac.jpg');
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Foto kondisi AC (dummy) ditambahkan')),
-    );
+  static const _batasFoto = 5 * 1024 * 1024;
+
+  Future<void> _tambahFoto() async {
+    final XFile? foto;
+    try {
+      foto = await Perangkat.ambilFoto();
+    } catch (_) {
+      _pesanValidasi('Galeri tidak bisa dibuka');
+      return;
+    }
+    if (foto == null || !mounted) return;
+    final bytes = await foto.readAsBytes();
+    if (!mounted) return;
+    if (bytes.length > _batasFoto) {
+      _pesanValidasi('Ukuran foto maksimal 5MB');
+      return;
+    }
+    setState(() {
+      _fotoKondisi = foto;
+      _bytesFoto = bytes;
+    });
   }
+
+  void _hapusFoto() => setState(() {
+    _fotoKondisi = null;
+    _bytesFoto = null;
+  });
+
+  /// Isian yang belum lengkap; tombol Lanjut aktif bila kosong.
+  List<String> get _kurang => [
+    if (_jenisAc == null) 'jenis AC',
+    if (_pk == null) 'kapasitas PK',
+    if (_perluFreon && _freon == null) 'jenis freon',
+    if (!_sekarang && (_tanggalJadwal == null || _jamJadwal == null))
+      'tanggal & jam servis',
+    if (_idLokasi == null) 'alamat',
+    if (!formValid) 'detail alamat / patokan',
+  ];
 
   void _lanjut() {
     if (!_formKey.currentState!.validate()) return;
@@ -248,6 +291,8 @@ class _BuatPesananPageState extends State<BuatPesananPage> {
       ),
       body: Form(
         key: _formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        onChanged: periksaForm,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: [
@@ -359,24 +404,43 @@ class _BuatPesananPageState extends State<BuatPesananPage> {
       ),
       bottomNavigationBar: SafeArea(
         minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: SizedBox(
-          height: 46,
-          child: ElevatedButton(
-            onPressed: _lanjut,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.biru,
-              foregroundColor: Colors.white,
-              elevation: 2,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_kurang.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(
+                  'Lengkapi: ${_kurang.join(', ')}',
+                  key: const Key('isian-kurang'),
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    color: AppColors.teksSamar,
+                  ),
+                ),
               ),
-              textStyle: GoogleFonts.plusJakartaSans(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
+            SizedBox(
+              height: 46,
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: _kurang.isEmpty ? _lanjut : null,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.biru,
+                  foregroundColor: Colors.white,
+                  elevation: 2,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  textStyle: GoogleFonts.plusJakartaSans(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                child: const Text('Lanjut'),
               ),
             ),
-            child: const Text('Lanjut'),
-          ),
+          ],
         ),
       ),
     );
@@ -753,6 +817,54 @@ class _BuatPesananPageState extends State<BuatPesananPage> {
   );
 
   Widget _unggahFoto() {
+    final bytes = _bytesFoto;
+    if (bytes != null) {
+      return Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border.all(color: AppColors.biruGaris),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.memory(
+                bytes,
+                key: const Key('pratinjau-foto-kondisi'),
+                width: 64,
+                height: 64,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => Container(
+                  width: 64,
+                  height: 64,
+                  color: AppColors.biruMuda,
+                  child: const Icon(Icons.image_outlined),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                _fotoKondisi!.name.isEmpty
+                    ? 'Foto kondisi AC'
+                    : _fotoKondisi!.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+            TextButton(onPressed: _tambahFoto, child: const Text('Ganti')),
+            IconButton(
+              tooltip: 'Hapus foto',
+              onPressed: _hapusFoto,
+              icon: const Icon(Icons.close, size: 20),
+            ),
+          ],
+        ),
+      );
+    }
     return InkWell(
       onTap: _tambahFoto,
       borderRadius: BorderRadius.circular(10),
@@ -778,7 +890,7 @@ class _BuatPesananPageState extends State<BuatPesananPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  _fotoKondisi ?? 'Unggah foto kondisi AC',
+                  'Unggah foto kondisi AC',
                   style: const TextStyle(fontSize: 11),
                 ),
                 const SizedBox(height: 4),

@@ -21,11 +21,20 @@ class KelolaAlamatPage extends StatefulWidget {
 class _KelolaAlamatPageState extends State<KelolaAlamatPage> {
   bool get modePilih => widget.modePilih;
 
+  /// Daftar sedang dimuat dari server; selama kosong tampil indikator,
+  /// bukan "Belum ada alamat tersimpan".
+  bool _memuat = true;
+
   @override
   void initState() {
     super.initState();
     // Daftar terbaru dari server; daftar terakhir tetap tampil sementara.
-    AlamatService.instance.muat();
+    _muat();
+  }
+
+  Future<void> _muat() async {
+    await AlamatService.instance.muat();
+    if (mounted) setState(() => _memuat = false);
   }
 
   Future<void> _tambah(BuildContext context) async {
@@ -56,11 +65,33 @@ class _KelolaAlamatPageState extends State<KelolaAlamatPage> {
       ),
     );
     if (ya != true || !context.mounted) return;
-    final galat = await AlamatService.instance.hapus(a);
+    final layanan = AlamatService.instance;
+    final posisi = layanan.daftar.value.indexWhere((x) => x.id == a.id);
+    final galat = await layanan.hapus(a);
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(galat ?? 'Alamat dihapus')));
+    final pesan = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    if (galat != null) {
+      pesan.showSnackBar(SnackBar(content: Text(galat)));
+      return;
+    }
+    // Beberapa detik untuk membatalkan penghapusan.
+    pesan.showSnackBar(
+      SnackBar(
+        content: Text('"${a.label}" dihapus'),
+        duration: const Duration(seconds: 5),
+        action: SnackBarAction(
+          label: 'Batalkan',
+          onPressed: () async {
+            final gagal = await layanan.pulihkan(a, posisi);
+            pesan
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(content: Text(gagal ?? '"${a.label}" dikembalikan')),
+              );
+          },
+        ),
+      ),
+    );
   }
 
   @override
@@ -81,6 +112,11 @@ class _KelolaAlamatPageState extends State<KelolaAlamatPage> {
       body: ValueListenableBuilder<List<AlamatTersimpan>>(
         valueListenable: AlamatService.instance.daftar,
         builder: (context, daftar, _) {
+          if (daftar.isEmpty && _memuat) {
+            return const Center(
+              child: CircularProgressIndicator(key: Key('memuat-alamat')),
+            );
+          }
           if (daftar.isEmpty) {
             return Center(
               child: Padding(

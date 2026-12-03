@@ -10,8 +10,11 @@ import '../../widgets/auth_text_field.dart';
 import '../../widgets/wave_background.dart';
 import '../teknisi/registrasi_teknisi_page.dart';
 import '../teknisi/teknisi_shell.dart';
+import '../umum/lupa_kata_sandi_page.dart';
 import '../umum/main_shell.dart';
 import 'daftar_page.dart';
+import '../../widgets/tombol_kembali.dart';
+import '../../widgets/validasi_form.dart';
 
 class MasukPage extends StatefulWidget {
   /// Peran yang dipilih di [RoleSelectPage]; menentukan halaman setelah masuk.
@@ -23,7 +26,10 @@ class MasukPage extends StatefulWidget {
   State<MasukPage> createState() => _MasukPageState();
 }
 
-class _MasukPageState extends State<MasukPage> {
+class _MasukPageState extends State<MasukPage> with PantauForm<MasukPage> {
+  @override
+  GlobalKey<FormState> get kunciForm => _formKey;
+
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _sandi = TextEditingController();
@@ -73,6 +79,18 @@ class _MasukPageState extends State<MasukPage> {
       return 'Masukkan email atau nomor telepon yang valid';
     }
     return null;
+  }
+
+  Future<void> _bukaLupaSandi() async {
+    final berhasil = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => LupaKataSandiPage(email: _email.text.trim()),
+      ),
+    );
+    if (berhasil != true) return;
+    _sandi.clear();
+    final e = await SesiPengguna.email();
+    if (mounted && e != null) _email.text = e;
   }
 
   Future<void> _masuk() async {
@@ -139,101 +157,122 @@ class _MasukPageState extends State<MasukPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      body: WaveBackground(
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const AuthHeader(),
-                  const SizedBox(height: 28),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-                    decoration: BoxDecoration(
-                      color: AppColors.latar,
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x1F000000),
-                          blurRadius: 16,
-                          offset: Offset(0, 6),
-                        ),
-                      ],
-                    ),
-                    child: Form(
-                      key: _formKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Selamat Datang!',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Login untuk melanjutkan akun anda',
-                            style: GoogleFonts.plusJakartaSans(fontSize: 12),
-                          ),
-                          const SizedBox(height: 28),
-                          AuthTextField(
-                            hint: 'Email atau Nomor Telepon',
-                            icon: Icons.person_outline,
-                            controller: _email,
-                            keyboardType: TextInputType.emailAddress,
-                            textInputAction: TextInputAction.next,
-                            validator: _validasiIdentitas,
-                          ),
-                          const SizedBox(height: 16),
-                          AuthTextField(
-                            hint: 'Kata Sandi',
-                            icon: Icons.lock_outline,
-                            controller: _sandi,
-                            password: true,
-                            textInputAction: TextInputAction.done,
-                            validator: (v) => _wajib(v, 'Kata sandi'),
-                          ),
-                          const SizedBox(height: 32),
-                          AuthButton(
-                            label: _memproses ? 'Memproses...' : 'Masuk',
-                            onPressed: _masuk,
-                            memproses: _memproses,
-                          ),
-                          const SizedBox(height: 24),
-                          Center(
-                            child: Wrap(
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                Text(
-                                  'Belum Punya akun? ',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 12,
-                                    color: AppColors.teksSamar,
-                                  ),
-                                ),
-                                GestureDetector(
-                                  onTap: _bukaDaftar,
-                                  child: Text(
-                                    'Daftar Sekarang',
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: 12,
-                                      color: AppColors.biruTua,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
+      body: DenganTombolKembali(
+        tooltip: 'Kembali ke pilih peran',
+        child: WaveBackground(
+          child: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 16,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const AuthHeader(),
+                    const SizedBox(height: 28),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+                      decoration: BoxDecoration(
+                        color: AppColors.latar,
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x1F000000),
+                            blurRadius: 16,
+                            offset: Offset(0, 6),
                           ),
                         ],
                       ),
+                      child: Form(
+                        key: _formKey,
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        onChanged: periksaForm,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Selamat Datang!',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Login untuk melanjutkan akun anda',
+                              style: GoogleFonts.plusJakartaSans(fontSize: 12),
+                            ),
+                            const SizedBox(height: 28),
+                            AuthTextField(
+                              hint: 'Email atau Nomor Telepon',
+                              icon: Icons.person_outline,
+                              controller: _email,
+                              keyboardType: TextInputType.emailAddress,
+                              textInputAction: TextInputAction.next,
+                              validator: _validasiIdentitas,
+                            ),
+                            const SizedBox(height: 16),
+                            AuthTextField(
+                              hint: 'Kata Sandi',
+                              icon: Icons.lock_outline,
+                              controller: _sandi,
+                              password: true,
+                              textInputAction: TextInputAction.done,
+                              validator: (v) => _wajib(v, 'Kata sandi'),
+                            ),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed: _memproses ? null : _bukaLupaSandi,
+                                child: Text(
+                                  'Lupa kata sandi?',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 12,
+                                    color: AppColors.biruTua,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            AuthButton(
+                              label: _memproses ? 'Memproses...' : 'Masuk',
+                              onPressed: formValid ? _masuk : null,
+                              memproses: _memproses,
+                            ),
+                            const SizedBox(height: 24),
+                            Center(
+                              child: Wrap(
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    'Belum Punya akun? ',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 12,
+                                      color: AppColors.teksSamar,
+                                    ),
+                                  ),
+                                  GestureDetector(
+                                    onTap: _bukaDaftar,
+                                    child: Text(
+                                      'Daftar Sekarang',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 12,
+                                        color: AppColors.biruTua,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

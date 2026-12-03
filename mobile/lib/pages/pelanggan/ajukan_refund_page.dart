@@ -6,6 +6,7 @@ import '../../models/layanan.dart';
 import '../../models/pesanan.dart';
 import '../../services/refund_service.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/validasi_form.dart';
 
 /// Pelanggan mengajukan pengembalian biaya awal yang tertahan karena
 /// pesanan dibatalkan (UC-17). Dana ditransfer manual oleh Admin ke
@@ -19,7 +20,11 @@ class AjukanRefundPage extends StatefulWidget {
   State<AjukanRefundPage> createState() => _AjukanRefundPageState();
 }
 
-class _AjukanRefundPageState extends State<AjukanRefundPage> {
+class _AjukanRefundPageState extends State<AjukanRefundPage>
+    with PantauForm<AjukanRefundPage> {
+  @override
+  GlobalKey<FormState> get kunciForm => _formKey;
+
   final _formKey = GlobalKey<FormState>();
   final _nomor = TextEditingController();
   final _atasNama = TextEditingController();
@@ -76,6 +81,8 @@ class _AjukanRefundPageState extends State<AjukanRefundPage> {
       ),
       body: Form(
         key: _formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        onChanged: periksaForm,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -175,7 +182,7 @@ class _AjukanRefundPageState extends State<AjukanRefundPage> {
         child: SizedBox(
           height: 48,
           child: FilledButton(
-            onPressed: _kirim,
+            onPressed: formValid ? _kirim : null,
             style: FilledButton.styleFrom(backgroundColor: AppColors.biru),
             child: const Text('Kirim Pengajuan'),
           ),

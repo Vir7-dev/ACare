@@ -136,10 +136,14 @@ void main() {
     await tester.tap(find.text('Input Biaya Perbaikan'));
     await tester.pumpAndSettle();
 
-    // Kirim kosong -> validasi.
-    await tester.tap(find.text('Kirim Rincian Biaya'));
-    await tester.pump();
-    expect(find.text('Wajib diisi'), findsWidgets);
+    // Item masih kosong: tombol kirim nonaktif.
+    ButtonStyleButton kirim() => tester.widget<ButtonStyleButton>(
+      find.ancestor(
+        of: find.text('Kirim Rincian Biaya'),
+        matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+      ),
+    );
+    expect(kirim().onPressed, isNull);
 
     final isian = find.byType(TextFormField);
     await tester.enterText(isian.at(0), 'Las pipa');
@@ -168,21 +172,35 @@ void main() {
     await tester.tap(find.text('Selesai & Upload Bukti Kerja'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Konfirmasi & Selesaikan Order'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
-    expect(find.textContaining('wajib diunggah'), findsOneWidget);
+    // Foto dan catatan belum ada: tombol selesaikan nonaktif.
+    expect(
+      tester
+          .widget<ButtonStyleButton>(
+            find.ancestor(
+              of: find.text('Konfirmasi & Selesaikan Order'),
+              matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+            ),
+          )
+          .onPressed,
+      isNull,
+    );
 
     await tester.tap(find.text('Sebelum'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sesudah'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Pipa dilas, freon diisi.');
+    await tester.pump();
     await tester.tap(find.text('Konfirmasi & Selesaikan Order'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('masuk ke dompet'), findsOneWidget);
-    expect(layanan.pekerjaan.value, isNull);
+    // Pekerjaan lepas dari teknisi (atau tinggal menunggu pembayaran
+    // pelanggan bila pemeriksaan berkala sempat memuatnya lagi).
+    expect(
+      layanan.pekerjaan.value?.tahap ?? TahapPekerjaan.selesai,
+      TahapPekerjaan.selesai,
+    );
     // Biaya disetujui: pelanggan diminta melunasi sisa tagihan; pendapatan
     // baru dicatat setelah lunas.
     expect(

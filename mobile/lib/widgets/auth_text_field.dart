@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import 'hanya_angka.dart';
 
 class AuthTextField extends StatefulWidget {
   final String hint;
@@ -40,6 +41,8 @@ class _AuthTextFieldState extends State<AuthTextField> {
       controller: widget.controller,
       obscureText: widget.password && _sembunyi,
       keyboardType: widget.keyboardType,
+      // Kolom telepon/angka hanya menerima digit.
+      inputFormatters: hanyaAngka(widget.keyboardType),
       textInputAction: widget.textInputAction,
       validator: widget.validator,
       style: const TextStyle(fontSize: 14),

@@ -316,6 +316,7 @@ class _KelolaProfilTeknisiPageState extends State<KelolaProfilTeknisiPage> {
               onEdit: () => setState(() => _modeEdit = true),
               onBatal: _batal,
               onSimpan: _simpan,
+              menyimpan: _menyimpan,
             ),
             const SizedBox(height: 24),
             const JudulBagianProfil('Pengaturan Akun'),

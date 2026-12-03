@@ -10,6 +10,7 @@ import '../../theme/app_colors.dart';
 import '../../widgets/peta_lokasi.dart';
 import 'input_biaya_page.dart';
 import 'upload_bukti_page.dart';
+import 'chat_pelanggan_page.dart';
 
 /// Halaman kerja teknisi untuk pesanan yang diterima: menuju lokasi, tiba,
 /// pengecekan (lalu ajukan biaya bila perlu), perbaikan, dan selesai.
@@ -81,9 +82,15 @@ class PengerjaanServisPage extends StatelessWidget {
           appBar: AppBar(
             backgroundColor: Colors.white,
             surfaceTintColor: Colors.white,
-            // Tanpa tombol kembali: fokus ke pekerjaan. Beranda tetap bisa
-            // dibuka lewat tombol kembali perangkat dan pengerjaan dilanjutkan
-            // dari kartu "Pesanan Berjalan".
+            // Kembali ke beranda tidak menghentikan pekerjaan; pengerjaan
+            // dilanjutkan dari kartu "Pesanan Berjalan".
+            leading: Navigator.canPop(context)
+                ? IconButton(
+                    tooltip: 'Kembali ke beranda',
+                    icon: const Icon(Icons.arrow_back),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  )
+                : null,
             automaticallyImplyLeading: false,
             title: Text(
               'Pengerjaan Servis',
@@ -166,6 +173,24 @@ class PengerjaanServisPage extends StatelessWidget {
                                   ],
                                 ),
                               ),
+                              IconButton.filled(
+                                tooltip: 'Chat pelanggan',
+                                onPressed: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => ChatPelangganPage(
+                                      namaPelanggan: p.namaPelanggan,
+                                    ),
+                                  ),
+                                ),
+                                style: IconButton.styleFrom(
+                                  backgroundColor: AppColors.biru,
+                                ),
+                                icon: const Icon(
+                                  Icons.chat_bubble_outline,
+                                  size: 18,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
                               IconButton.filled(
                                 tooltip: 'Telepon pelanggan',
                                 onPressed: () =>

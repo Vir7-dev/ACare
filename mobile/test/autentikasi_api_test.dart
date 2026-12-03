@@ -32,6 +32,7 @@ void main() {
     await tester.enterText(f.at(2), 'DINA@gmail.com');
     await tester.enterText(f.at(3), 'rahasia123');
     await tester.enterText(f.at(4), 'rahasia123');
+    await tester.pump();
     await tester.tap(find.widgetWithText(ElevatedButton, 'Daftar'));
     await tester.pumpAndSettle();
 
@@ -50,6 +51,7 @@ void main() {
 
     await tester.enterText(find.byType(TextFormField).at(0), 'dina@gmail.com');
     await tester.enterText(find.byType(TextFormField).at(1), 'salah12345');
+    await tester.pump();
     await tester.tap(find.widgetWithText(ElevatedButton, 'Masuk'));
     await tester.pumpAndSettle();
 
@@ -76,6 +78,7 @@ void main() {
       'teknisi@acare.id',
     );
     await tester.enterText(find.byType(TextFormField).at(1), 'rahasia123');
+    await tester.pump();
     await tester.tap(find.widgetWithText(ElevatedButton, 'Masuk'));
     await tester.pumpAndSettle();
 

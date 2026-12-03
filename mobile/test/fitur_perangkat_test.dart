@@ -122,6 +122,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: MasukPage()));
     await tester.enterText(find.byType(TextFormField).at(0), 'dina@gmail.com');
     await tester.enterText(find.byType(TextFormField).at(1), 'rahasia123');
+    await tester.pump();
     await tester.tap(find.widgetWithText(ElevatedButton, 'Masuk'));
     await tester.pumpAndSettle();
     expect(find.text('Kategori Layanan'), findsOneWidget);
@@ -156,11 +157,13 @@ void main() {
     await tester.enterText(f.at(2), 'bukan-email');
     await tester.enterText(f.at(3), 'rahasia123');
     await tester.enterText(f.at(4), 'rahasia123');
+    await tester.pump();
     await tester.tap(find.widgetWithText(ElevatedButton, 'Daftar'));
     await tester.pump();
     expect(find.text('Format email tidak valid'), findsOneWidget);
 
     await tester.enterText(f.at(2), 'sdina3066@gmail.com');
+    await tester.pump();
     await tester.tap(find.widgetWithText(ElevatedButton, 'Daftar'));
     await tester.pumpAndSettle();
 
@@ -174,6 +177,7 @@ void main() {
     expect(find.text('sdina3066@gmail.com'), findsOneWidget);
 
     await tester.enterText(find.byType(TextFormField).at(1), 'rahasia123');
+    await tester.pump();
     await tester.tap(find.widgetWithText(ElevatedButton, 'Masuk'));
     await tester.pumpAndSettle();
 

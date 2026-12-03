@@ -1,0 +1,195 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:latlong2/latlong.dart';
+
+import 'package:acare_mobile/pages/pelanggan/buat_pesanan_page.dart';
+import 'package:acare_mobile/pages/pelanggan/masuk_page.dart';
+import 'package:acare_mobile/pages/teknisi/teknisi_shell.dart';
+import 'package:acare_mobile/services/auth_service.dart';
+import 'package:acare_mobile/services/order_service.dart';
+import 'package:acare_mobile/services/perangkat.dart';
+import 'package:acare_mobile/services/teknisi_service.dart';
+import 'package:acare_mobile/widgets/peta_lokasi.dart';
+
+import 'support/server_palsu.dart';
+
+/// Lupa kata sandi (kode email), chat dari sisi teknisi, dan foto kondisi
+/// AC saat membuat pesanan.
+void main() {
+  setUpAll(() async {
+    await initializeDateFormatting('id_ID');
+    PetaLokasi.aktif = false;
+  });
+
+  void ukuranHp(WidgetTester tester, {double tinggi = 844}) {
+    tester.view.physicalSize = Size(390, tinggi);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+  }
+
+  testWidgets('Lupa kata sandi: kode email salah ditolak, kode benar '
+      'mengganti kata sandi, lalu bisa masuk', (tester) async {
+    ukuranHp(tester);
+    await tester.pumpWidget(const MaterialApp(home: MasukPage()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Lupa kata sandi?'));
+    await tester.pumpAndSettle();
+    expect(find.text('Atur ulang kata sandi'), findsOneWidget);
+
+    // Email kosong: tombol kirim kode nonaktif.
+    expect(
+      tester
+          .widget<ButtonStyleButton>(
+            find.ancestor(
+              of: find.text('Kirim Kode Verifikasi'),
+              matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+            ),
+          )
+          .onPressed,
+      isNull,
+    );
+
+    await tester.enterText(find.byType(TextFormField), 'dina@gmail.com');
+    await tester.pump();
+    await tester.tap(find.text('Kirim Kode Verifikasi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cek email kamu'), findsOneWidget);
+    expect(find.textContaining('Kirim ulang kode ('), findsOneWidget);
+    expect(ServerPalsu.aktif.kodeReset['dina@gmail.com'], isNotNull);
+
+    final kode = find.byKey(const Key('kode-verifikasi'));
+    final isian = find.byType(TextFormField);
+    await tester.enterText(kode, '111111');
+    await tester.enterText(isian.at(1), 'sandiBaru99');
+    await tester.enterText(isian.at(2), 'sandiBaru99');
+    await tester.pump();
+    await tester.tap(find.text('Simpan Kata Sandi Baru'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Kode verifikasi salah atau sudah kedaluwarsa.'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(kode, ServerPalsu.kodeResetContoh);
+    await tester.pump();
+    await tester.tap(find.text('Simpan Kata Sandi Baru'));
+    await tester.pumpAndSettle();
+    // Kembali ke layar Masuk dengan email terisi.
+    expect(find.text('Selamat Datang!'), findsOneWidget);
+    expect(find.text('dina@gmail.com'), findsOneWidget);
+
+    final lama = await AuthService.login(
+      'dina@gmail.com',
+      ServerPalsu.sandiContoh,
+      UserRole.pelanggan,
+    );
+    expect(lama.berhasil, isFalse);
+    final baru = await AuthService.login(
+      'dina@gmail.com',
+      'sandiBaru99',
+      UserRole.pelanggan,
+    );
+    expect(baru.berhasil, isTrue);
+
+    // Selesaikan hitung mundur "kirim ulang" yang sudah ditutup.
+    await tester.pump(const Duration(minutes: 1));
+  });
+
+  testWidgets('Teknisi bisa chat pelanggan dari halaman pengerjaan', (
+    tester,
+  ) async {
+    final layanan = TeknisiService.instance..reset();
+    addTearDown(layanan.reset);
+    Perangkat.koordinatSaatIni = () async => const LatLng(1.135, 104.045);
+    ukuranHp(tester, tinggi: 2000);
+    ServerPalsu.aktif.tawarkan();
+    await ServerPalsu.masukTeknisi();
+    await tester.pumpWidget(const MaterialApp(home: TeknisiShell()));
+    await tester.pump();
+    await tester.tap(find.byType(Switch));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
+
+    await tester.tap(find.text('Terima Pesanan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Chat pelanggan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pelanggan ACare'), findsOneWidget);
+    expect(find.text('Dina Safitri'), findsOneWidget);
+    await tester.tap(find.text('Saya sedang menuju lokasi.'));
+    await tester.pumpAndSettle();
+    // Pesan cepat terkirim (chip + gelembung) dan dibalas.
+    expect(find.text('Saya sedang menuju lokasi.'), findsNWidgets(2));
+    expect(find.text('Baik, Pak. Terima kasih, saya tunggu ya.'), findsWidgets);
+
+    layanan.reset();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Foto kondisi AC dipilih dari galeri, tampil, lalu dihapus', (
+    tester,
+  ) async {
+    Perangkat.ambilFoto = () async =>
+        XFile.fromData(Uint8List.fromList([1, 2, 3]), name: 'unit_ac.jpg');
+    ukuranHp(tester);
+    await ServerPalsu.masukPelanggan();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BuatPesananPage(
+          layanan: OrderService.layananDenganNama('Cuci AC'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final unggah = find.text('Unggah foto kondisi AC');
+    await tester.scrollUntilVisible(
+      unggah,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(unggah);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('pratinjau-foto-kondisi')), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Hapus foto'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('pratinjau-foto-kondisi')), findsNothing);
+    expect(find.text('Unggah foto kondisi AC'), findsOneWidget);
+  });
+
+  testWidgets('Foto lebih dari 5MB ditolak', (tester) async {
+    Perangkat.ambilFoto = () async =>
+        XFile.fromData(Uint8List(5 * 1024 * 1024 + 1), name: 'besar.jpg');
+    ukuranHp(tester);
+    await ServerPalsu.masukPelanggan();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BuatPesananPage(
+          layanan: OrderService.layananDenganNama('Cuci AC'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final unggah = find.text('Unggah foto kondisi AC');
+    await tester.scrollUntilVisible(
+      unggah,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(unggah);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Ukuran foto maksimal 5MB'), findsOneWidget);
+    expect(find.byKey(const Key('pratinjau-foto-kondisi')), findsNothing);
+    await tester.pumpAndSettle();
+  });
+}

@@ -25,6 +25,10 @@ class _RiwayatPesananPageState extends State<RiwayatPesananPage> {
   List<Pesanan> _data = const [];
   String? _galat;
 
+  /// Pemuatan pertama sudah selesai (berhasil atau gagal). Sebelum itu
+  /// tampil indikator, bukan "Belum ada pesanan".
+  bool _dimuat = false;
+
   @override
   void initState() {
     super.initState();
@@ -40,16 +44,25 @@ class _RiwayatPesananPageState extends State<RiwayatPesananPage> {
   }
 
   Future<void> _muat() async {
-    if (await ApiClient.token() == null) return;
+    if (await ApiClient.token() == null) {
+      if (mounted) setState(() => _dimuat = true);
+      return;
+    }
     try {
       final data = await OrderService.instance.muatRiwayat();
       if (!mounted) return;
       setState(() {
         _data = data;
         _galat = null;
+        _dimuat = true;
       });
     } on ApiException catch (e) {
-      if (mounted) setState(() => _galat = e.pesan);
+      if (mounted) {
+        setState(() {
+          _galat = e.pesan;
+          _dimuat = true;
+        });
+      }
     }
   }
 
@@ -199,29 +212,37 @@ class _RiwayatPesananPageState extends State<RiwayatPesananPage> {
 
           // List
           Expanded(
-            child: RefreshIndicator(
-              onRefresh: _muat,
-              child: hasil.isEmpty
-                  ? ListView(
-                      children: [
-                        KeadaanKosong(
-                          judul: _galat == null
-                              ? 'Belum ada pesanan'
-                              : 'Riwayat belum bisa dimuat',
-                          keterangan:
-                              _galat ??
-                              'Pesanan yang sudah selesai atau dibatalkan '
-                                  'akan muncul di sini.',
-                        ),
-                      ],
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                      itemCount: hasil.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 12),
-                      itemBuilder: (_, i) => PesananCard(pesanan: hasil[i]),
+            child: !_dimuat
+                ? const Center(
+                    child: CircularProgressIndicator(
+                      key: Key('memuat-riwayat'),
                     ),
-            ),
+                  )
+                : RefreshIndicator(
+                    onRefresh: _muat,
+                    child: hasil.isEmpty
+                        ? ListView(
+                            children: [
+                              KeadaanKosong(
+                                judul: _galat == null
+                                    ? 'Belum ada pesanan'
+                                    : 'Riwayat belum bisa dimuat',
+                                keterangan:
+                                    _galat ??
+                                    'Pesanan yang sudah selesai atau dibatalkan '
+                                        'akan muncul di sini.',
+                              ),
+                            ],
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                            itemCount: hasil.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 12),
+                            itemBuilder: (_, i) =>
+                                PesananCard(pesanan: hasil[i]),
+                          ),
+                  ),
           ),
         ],
       ),

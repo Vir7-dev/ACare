@@ -5,6 +5,8 @@ import '../../widgets/format_ribuan.dart';
 import '../../models/layanan.dart';
 import '../../services/teknisi_service.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/indikator_tombol.dart';
+import '../../widgets/validasi_form.dart';
 
 /// Teknisi mengisi rincian biaya perbaikan setelah pengecekan (UC-22).
 /// Rincian dikirim ke pelanggan untuk disetujui sebelum perbaikan dimulai.
@@ -30,7 +32,11 @@ class _BarisItem {
   }
 }
 
-class _InputBiayaPageState extends State<InputBiayaPage> {
+class _InputBiayaPageState extends State<InputBiayaPage>
+    with PantauForm<InputBiayaPage> {
+  @override
+  GlobalKey<FormState> get kunciForm => _formKey;
+
   final _formKey = GlobalKey<FormState>();
   final _catatan = TextEditingController();
   final List<_BarisItem> _item = [
@@ -51,14 +57,18 @@ class _InputBiayaPageState extends State<InputBiayaPage> {
 
   int get _subtotal => _item.fold(0, (a, i) => a + i.nilai);
 
-  void _tambah() =>
-      setState(() => _item.add(_BarisItem(JenisItemBiaya.sukuCadang)));
+  void _tambah() {
+    setState(() => _item.add(_BarisItem(JenisItemBiaya.sukuCadang)));
+    // Baris baru masih kosong: tombol kirim nonaktif lagi.
+    WidgetsBinding.instance.addPostFrameCallback((_) => periksaForm());
+  }
 
   void _hapus(int i) {
     setState(() {
       _item[i].dispose();
       _item.removeAt(i);
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) => periksaForm());
   }
 
   bool _mengirim = false;
@@ -121,6 +131,8 @@ class _InputBiayaPageState extends State<InputBiayaPage> {
       ),
       body: Form(
         key: _formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        onChanged: periksaForm,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -256,9 +268,11 @@ class _InputBiayaPageState extends State<InputBiayaPage> {
         child: SizedBox(
           height: 48,
           child: FilledButton.icon(
-            onPressed: _kirim,
-            icon: const Icon(Icons.send, size: 18),
-            label: const Text('Kirim Rincian Biaya'),
+            onPressed: _mengirim || !formValid || _item.isEmpty ? null : _kirim,
+            icon: _mengirim
+                ? const IndikatorTombol()
+                : const Icon(Icons.send, size: 18),
+            label: Text(_mengirim ? 'Mengirim...' : 'Kirim Rincian Biaya'),
             style: FilledButton.styleFrom(backgroundColor: AppColors.biru),
           ),
         ),

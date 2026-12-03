@@ -238,6 +238,7 @@ class _ProfilPageState extends State<ProfilPage> {
               onEdit: () => setState(() => _modeEdit = true),
               onBatal: _batal,
               onSimpan: _simpan,
+              menyimpan: _menyimpan,
             ),
             const SizedBox(height: 24),
             const JudulBagianProfil('Pengaturan Akun'),

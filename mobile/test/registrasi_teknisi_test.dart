@@ -71,9 +71,18 @@ void main() {
     for (final d in ['CV', 'Lamaran Kerja', 'KTP', 'Ijazah', 'Pas Foto']) {
       expect(find.text(d), findsOneWidget);
     }
-    await tester.tap(find.text('Selanjutnya'));
-    await tester.pump();
-    expect(find.textContaining('Dokumen wajib diunggah'), findsOneWidget);
+    // Dokumen belum lengkap: tombol Selanjutnya nonaktif.
+    expect(
+      tester
+          .widget<ButtonStyleButton>(
+            find.ancestor(
+              of: find.text('Selanjutnya'),
+              matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+            ),
+          )
+          .onPressed,
+      isNull,
+    );
 
     for (final d in ['CV', 'Lamaran Kerja', 'KTP', 'Ijazah', 'Pas Foto']) {
       await tester.tap(find.text('Unggah $d'));
@@ -90,6 +99,7 @@ void main() {
     await isi(tester, 'Masukkan nomor rekening', '1234567890');
     await isi(tester, 'Masukkan nama pemilik rekening', 'Budi Teknisi');
     await tester.tap(find.byType(CheckboxListTile));
+    await tester.pump();
     await tester.tap(find.text('Registrasi'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 2));

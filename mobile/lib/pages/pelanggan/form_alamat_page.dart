@@ -8,6 +8,7 @@ import '../../services/api_client.dart';
 import '../../services/perangkat.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/peta_lokasi.dart';
+import '../../widgets/validasi_form.dart';
 
 /// Tambah atau ubah alamat layanan dengan titik lokasi di peta (UC-08).
 /// Halaman ditutup dengan [AlamatTersimpan] yang disimpan.
@@ -21,7 +22,11 @@ class FormAlamatPage extends StatefulWidget {
   State<FormAlamatPage> createState() => _FormAlamatPageState();
 }
 
-class _FormAlamatPageState extends State<FormAlamatPage> {
+class _FormAlamatPageState extends State<FormAlamatPage>
+    with PantauForm<FormAlamatPage> {
+  @override
+  GlobalKey<FormState> get kunciForm => _formKey;
+
   static const _labelCepat = ['Rumah', 'Kantor', 'Kos'];
 
   final _formKey = GlobalKey<FormState>();
@@ -136,6 +141,8 @@ class _FormAlamatPageState extends State<FormAlamatPage> {
       ),
       body: Form(
         key: _formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        onChanged: periksaForm,
         child: ListView(
           children: [
             SizedBox(
@@ -257,7 +264,7 @@ class _FormAlamatPageState extends State<FormAlamatPage> {
         child: SizedBox(
           height: 48,
           child: FilledButton(
-            onPressed: _menyimpan ? null : _simpan,
+            onPressed: _menyimpan || !formValid ? null : _simpan,
             style: FilledButton.styleFrom(backgroundColor: AppColors.biru),
             child: Text(_menyimpan ? 'Menyimpan...' : 'Simpan'),
           ),
