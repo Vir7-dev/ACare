@@ -57,11 +57,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Pusat Bantuan & Pengaduan'), findsOneWidget);
 
-    await tester.tap(find.text('Kirim Laporan Pengaduan'));
-    await tester.pump();
+    // Belum memilih jenis masalah dan kronologi: tombol kirim nonaktif.
     expect(
-      find.text('Pilih jenis masalah dan isi kronologi kendala'),
-      findsOneWidget,
+      tester
+          .widget<ButtonStyleButton>(
+            find.ancestor(
+              of: find.text('Kirim Laporan Pengaduan'),
+              matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+            ),
+          )
+          .onPressed,
+      isNull,
     );
 
     await tester.tap(find.text('Hasil Servis Kurang Dingin'));

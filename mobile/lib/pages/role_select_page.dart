@@ -19,11 +19,9 @@ class _RoleSelectPageState extends State<RoleSelectPage> {
   void _lanjutkan() {
     // TODO(backend): peran cukup dibawa ke halaman masuk; penyimpanan sesi
     // dilakukan AuthService.login setelah kredensial divalidasi.
-    // pushReplacement: setelah memilih peran, kembali dari halaman masuk
-    // berarti keluar aplikasi, bukan kembali ke pemilihan peran.
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => MasukPage(role: _pilihan)),
-    );
+    // push: dari halaman masuk pengguna bisa kembali mengganti peran.
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => MasukPage(role: _pilihan)));
   }
 
   @override

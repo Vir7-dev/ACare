@@ -8,6 +8,7 @@ import '../../widgets/auth_button.dart';
 import '../../widgets/auth_header.dart';
 import '../../widgets/auth_text_field.dart';
 import '../../widgets/wave_background.dart';
+import '../../widgets/validasi_form.dart';
 
 class DaftarPage extends StatefulWidget {
   const DaftarPage({super.key});
@@ -16,7 +17,10 @@ class DaftarPage extends StatefulWidget {
   State<DaftarPage> createState() => _DaftarPageState();
 }
 
-class _DaftarPageState extends State<DaftarPage> {
+class _DaftarPageState extends State<DaftarPage> with PantauForm<DaftarPage> {
+  @override
+  GlobalKey<FormState> get kunciForm => _formKey;
+
   final _formKey = GlobalKey<FormState>();
   final _nama = TextEditingController();
   final _telepon = TextEditingController();
@@ -43,7 +47,16 @@ class _DaftarPageState extends State<DaftarPage> {
   /// di bawah kolomnya dan hilang begitu kolom diubah.
   Map<String, String> _galatServer = {};
 
-  String? _server(String kolom) => _galatServer[kolom];
+  /// Nilai kolom saat galat server diterima.
+  Map<String, String> _nilaiGalat = {};
+
+  /// Galat server hanya untuk nilai yang dikirim; hilang begitu diubah.
+  String? _server(String kolom, String? v) {
+    final galat = _galatServer[kolom];
+    if (galat == null) return null;
+    final dikirim = _nilaiGalat.putIfAbsent(kolom, () => v ?? '');
+    return v == dikirim ? galat : null;
+  }
 
   Future<void> _daftar() async {
     if (_memproses) return;
@@ -62,6 +75,7 @@ class _DaftarPageState extends State<DaftarPage> {
       setState(() {
         _memproses = false;
         _galatServer = e.galatKolom;
+        _nilaiGalat = {};
       });
       if (e.galatKolom.isEmpty) {
         ScaffoldMessenger.of(context)
@@ -69,6 +83,7 @@ class _DaftarPageState extends State<DaftarPage> {
           ..showSnackBar(SnackBar(content: Text(e.pesan)));
       } else {
         _formKey.currentState!.validate();
+        periksaForm();
       }
       return;
     }
@@ -110,6 +125,8 @@ class _DaftarPageState extends State<DaftarPage> {
                     ),
                     child: Form(
                       key: _formKey,
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
+                      onChanged: periksaForm,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -132,7 +149,7 @@ class _DaftarPageState extends State<DaftarPage> {
                             controller: _nama,
                             textInputAction: TextInputAction.next,
                             validator: (v) =>
-                                _wajib(v, 'Nama') ?? _server('nama'),
+                                _wajib(v, 'Nama') ?? _server('nama', v),
                           ),
                           const SizedBox(height: 12),
                           AuthTextField(
@@ -147,7 +164,7 @@ class _DaftarPageState extends State<DaftarPage> {
                               final digit = v!.replaceAll(RegExp(r'\D'), '');
                               return digit.length < 9
                                   ? 'Nomor telepon tidak valid'
-                                  : _server('no_telepon');
+                                  : _server('no_telepon', v);
                             },
                           ),
                           const SizedBox(height: 12),
@@ -163,7 +180,7 @@ class _DaftarPageState extends State<DaftarPage> {
                               final ok = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
                                   .hasMatch(v!.trim());
                               return ok
-                                  ? _server('email')
+                                  ? _server('email', v)
                                   : 'Format email tidak valid';
                             },
                           ),
@@ -179,7 +196,7 @@ class _DaftarPageState extends State<DaftarPage> {
                               if (salah != null) return salah;
                               return v!.length < 8
                                   ? 'Kata sandi minimal 8 karakter'
-                                  : _server('kata_sandi');
+                                  : _server('kata_sandi', v);
                             },
                           ),
                           const SizedBox(height: 12),
@@ -196,7 +213,7 @@ class _DaftarPageState extends State<DaftarPage> {
                           const SizedBox(height: 24),
                           AuthButton(
                             label: _memproses ? 'Memproses...' : 'Daftar',
-                            onPressed: _daftar,
+                            onPressed: formValid ? _daftar : null,
                             memproses: _memproses,
                           ),
                           const SizedBox(height: 16),

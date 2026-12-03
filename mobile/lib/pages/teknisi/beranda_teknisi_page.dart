@@ -8,6 +8,7 @@ import '../../services/teknisi_service.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/peta_lokasi.dart';
 import 'pengerjaan_servis_page.dart';
+import '../../widgets/indikator_tombol.dart';
 
 /// Beranda teknisi: status ketersediaan, ringkasan hari ini, peta, dan
 /// kartu tawaran pesanan masuk (UC-19, UC-20).
@@ -66,14 +67,34 @@ class BerandaTeknisiPage extends StatelessWidget {
   }
 }
 
-class _KartuStatus extends StatelessWidget {
+class _KartuStatus extends StatefulWidget {
   final bool online;
-  final ValueChanged<bool> onUbah;
+  final Future<void> Function(bool nilai) onUbah;
 
   const _KartuStatus({required this.online, required this.onUbah});
 
   @override
+  State<_KartuStatus> createState() => _KartuStatusState();
+}
+
+class _KartuStatusState extends State<_KartuStatus> {
+  /// Nilai yang sedang dikirim (mengambil lokasi + server); `null` = diam.
+  bool? _menuju;
+
+  Future<void> _ubah(bool nilai) async {
+    if (_menuju != null) return;
+    setState(() => _menuju = nilai);
+    try {
+      await widget.onUbah(nilai);
+    } finally {
+      if (mounted) setState(() => _menuju = null);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final online = widget.online;
+    final menuju = _menuju;
     return _Kartu(
       child: Row(
         children: [
@@ -105,17 +126,34 @@ class _KartuStatus extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(
-              online ? 'Siap menerima pesanan' : 'Tidak menerima pesanan',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 11,
-                color: AppColors.teksSamar,
-              ),
+            child: Row(
+              children: [
+                if (menuju != null) ...[
+                  const IndikatorTombol(ukuran: 14, warna: AppColors.teksSamar),
+                  const SizedBox(width: 6),
+                ],
+                Flexible(
+                  child: Text(
+                    switch (menuju) {
+                      true => 'Mengaktifkan...',
+                      false => 'Menonaktifkan...',
+                      null =>
+                        online
+                            ? 'Siap menerima pesanan'
+                            : 'Tidak menerima pesanan',
+                    },
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11,
+                      color: AppColors.teksSamar,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           Switch(
-            value: online,
-            onChanged: onUbah,
+            value: menuju ?? online,
+            onChanged: menuju == null ? _ubah : null,
             activeThumbColor: Colors.white,
             activeTrackColor: AppColors.hijau,
           ),
@@ -320,7 +358,7 @@ class _KartuPekerjaanBerjalan extends StatelessWidget {
 class KartuTawaran extends StatefulWidget {
   final TawaranPesanan tawaran;
   final Duration batas;
-  final VoidCallback onTerima;
+  final Future<void> Function() onTerima;
 
   /// Dipanggil dengan sisa waktu (detik) agar tawaran bisa dipulihkan.
   final ValueChanged<int> onTolak;
@@ -342,6 +380,17 @@ class KartuTawaran extends StatefulWidget {
 class _KartuTawaranState extends State<KartuTawaran> {
   late int _sisa = widget.batas.inSeconds;
   Timer? _timer;
+  bool _menerima = false;
+
+  Future<void> _terima() async {
+    if (_menerima) return;
+    setState(() => _menerima = true);
+    try {
+      await widget.onTerima();
+    } finally {
+      if (mounted) setState(() => _menerima = false);
+    }
+  }
 
   @override
   void initState() {
@@ -513,7 +562,7 @@ class _KartuTawaranState extends State<KartuTawaran> {
             children: [
               Expanded(
                 child: OutlinedButton(
-                  onPressed: () => widget.onTolak(_sisa),
+                  onPressed: _menerima ? null : () => widget.onTolak(_sisa),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.merah,
                     side: const BorderSide(color: AppColors.merah),
@@ -527,9 +576,11 @@ class _KartuTawaranState extends State<KartuTawaran> {
               Expanded(
                 flex: 2,
                 child: FilledButton.icon(
-                  onPressed: widget.onTerima,
-                  icon: const Icon(Icons.check, size: 18),
-                  label: const Text('Terima Pesanan'),
+                  onPressed: _menerima ? null : _terima,
+                  icon: _menerima
+                      ? const IndikatorTombol()
+                      : const Icon(Icons.check, size: 18),
+                  label: Text(_menerima ? 'Menerima...' : 'Terima Pesanan'),
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.biru,
                     minimumSize: const Size(0, 46),

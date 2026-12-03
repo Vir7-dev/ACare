@@ -5,7 +5,9 @@ import '../theme/app_colors.dart';
 
 class AuthButton extends StatelessWidget {
   final String label;
-  final VoidCallback onPressed;
+
+  /// `null` = tombol nonaktif (misal form belum lengkap).
+  final VoidCallback? onPressed;
 
   /// Saat true tombol dikunci dan menampilkan indikator proses, supaya
   /// pengguna tahu permintaan sedang berjalan dan tidak menekan dua kali.
@@ -28,7 +30,10 @@ class AuthButton extends StatelessWidget {
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.biru,
           foregroundColor: Colors.white,
-          disabledBackgroundColor: AppColors.biru.withValues(alpha: 0.7),
+          // Memproses: tetap biru; form belum lengkap: pudar.
+          disabledBackgroundColor: AppColors.biru.withValues(
+            alpha: memproses ? 0.7 : 0.35,
+          ),
           disabledForegroundColor: Colors.white,
           elevation: 3,
           shape: RoundedRectangleBorder(

@@ -74,9 +74,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Dana yang dikembalikan'), findsOneWidget);
 
-    await tester.tap(find.text('Kirim Pengajuan'));
-    await tester.pump();
-    expect(find.text('Kolom ini wajib diisi.'), findsNWidgets(3));
+    // Rekening tujuan belum diisi: tombol kirim nonaktif.
+    expect(
+      tester
+          .widget<ButtonStyleButton>(
+            find.ancestor(
+              of: find.text('Kirim Pengajuan'),
+              matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+            ),
+          )
+          .onPressed,
+      isNull,
+    );
 
     await tester.tap(find.text('E-Wallet'));
     await tester.pumpAndSettle();
@@ -92,6 +101,7 @@ void main() {
       find.widgetWithText(TextFormField, 'Nama pemilik'),
       'Pelanggan Contoh',
     );
+    await tester.pump();
     await tester.tap(find.text('Kirim Pengajuan'));
     await tester.pumpAndSettle();
 

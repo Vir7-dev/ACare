@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../theme/app_colors.dart';
+import 'indikator_tombol.dart';
+import 'hanya_angka.dart';
 
 /// Komponen halaman profil yang dipakai bersama oleh Pelanggan dan Teknisi,
 /// supaya kedua peran punya tampilan dan cara edit yang sama.
@@ -193,6 +195,7 @@ class IsianProfil extends StatelessWidget {
         controller: controller,
         readOnly: !bisaDiubah,
         keyboardType: baris > 1 ? TextInputType.multiline : keyboardType,
+        inputFormatters: hanyaAngka(keyboardType),
         minLines: 1,
         maxLines: baris,
         validator: validator,
@@ -234,12 +237,16 @@ class TombolEditProfil extends StatelessWidget {
   final VoidCallback onBatal;
   final VoidCallback onSimpan;
 
+  /// Perubahan sedang dikirim ke server.
+  final bool menyimpan;
+
   const TombolEditProfil({
     super.key,
     required this.modeEdit,
     required this.onEdit,
     required this.onBatal,
     required this.onSimpan,
+    this.menyimpan = false,
   });
 
   @override
@@ -262,7 +269,7 @@ class TombolEditProfil extends StatelessWidget {
       children: [
         Expanded(
           child: OutlinedButton(
-            onPressed: onBatal,
+            onPressed: menyimpan ? null : onBatal,
             style: OutlinedButton.styleFrom(
               foregroundColor: AppColors.teksSamar,
               side: const BorderSide(color: AppColors.garis),
@@ -274,9 +281,13 @@ class TombolEditProfil extends StatelessWidget {
         Expanded(
           flex: 2,
           child: FilledButton(
-            onPressed: onSimpan,
+            onPressed: menyimpan ? null : onSimpan,
             style: FilledButton.styleFrom(backgroundColor: AppColors.biru),
-            child: const Text('Simpan Perubahan'),
+            child: LabelTombol(
+              teks: 'Simpan Perubahan',
+              teksProses: 'Menyimpan...',
+              memproses: menyimpan,
+            ),
           ),
         ),
       ],

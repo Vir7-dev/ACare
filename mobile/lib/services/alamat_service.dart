@@ -99,6 +99,25 @@ class AlamatService {
     return null;
   }
 
+  /// Batalkan penghapusan: alamat disimpan lagi (id baru dari server) di
+  /// posisi semula. Mengembalikan pesan galat atau `null` bila berhasil.
+  Future<String?> pulihkan(AlamatTersimpan alamat, int posisi) async {
+    try {
+      final baru = await tambah(
+        label: alamat.label,
+        alamatLengkap: alamat.alamatLengkap,
+        latitude: alamat.latitude,
+        longitude: alamat.longitude,
+      );
+      final daftarBaru = daftar.value.where((a) => a.id != baru.id).toList()
+        ..insert(posisi.clamp(0, daftar.value.length - 1), baru);
+      daftar.value = daftarBaru;
+      return null;
+    } on ApiException catch (e) {
+      return e.pesan;
+    }
+  }
+
   /// Kosongkan daftar (saat keluar akun).
   void reset() => daftar.value = const [];
 

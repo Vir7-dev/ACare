@@ -226,6 +226,32 @@ class AuthService {
     }
   }
 
+  /// Lupa kata sandi tahap 1: server mengirim kode verifikasi 6 digit ke
+  /// email akun. Melempar [ApiException] bila gagal.
+  static Future<String> mintaKodeReset(String email) async {
+    final res = await ApiClient.post('/lupa-kata-sandi', {
+      'email': email.trim().toLowerCase(),
+    });
+    return res['message'] as String? ??
+        'Kode verifikasi sudah dikirim ke email kamu.';
+  }
+
+  /// Lupa kata sandi tahap 2: kode dari email + kata sandi baru.
+  /// Melempar [ApiException] bila kode salah atau kedaluwarsa.
+  static Future<void> aturUlangKataSandi({
+    required String email,
+    required String kode,
+    required String baru,
+  }) async {
+    await ApiClient.post('/lupa-kata-sandi/atur-ulang', {
+      'email': email.trim().toLowerCase(),
+      'kode': kode.trim(),
+      'kata_sandi': baru,
+      'kata_sandi_confirmation': baru,
+    });
+    await SesiPengguna.simpanEmail(email.trim().toLowerCase());
+  }
+
   /// Keluar dari perangkat ini. Data lokal tetap dihapus walau server
   /// tidak bisa dihubungi.
   static Future<void> logout() async {

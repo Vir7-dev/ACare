@@ -48,15 +48,28 @@ void main() {
     expect(find.byType(RoleSelectPage), findsNothing);
   });
 
-  testWidgets('Masuk menolak form kosong', (tester) async {
+  testWidgets('Masuk: tombol nonaktif sampai form valid', (tester) async {
     ukuranHp(tester);
     await tester.pumpWidget(const MaterialApp(home: MasukPage()));
 
-    await tester.tap(find.text('Masuk'));
+    // Form kosong: tombol Masuk nonaktif (tidak bisa dikirim).
+    ElevatedButton tombol() =>
+        tester.widget(find.widgetWithText(ElevatedButton, 'Masuk'));
     await tester.pump();
+    expect(tombol().onPressed, isNull);
 
-    expect(find.text('Email atau nomor telepon wajib diisi'), findsOneWidget);
-    expect(find.text('Kata sandi wajib diisi'), findsOneWidget);
+    // Validasi tampil saat mengetik, tombol aktif setelah form valid.
+    await tester.enterText(find.byType(TextFormField).at(0), 'bukan email');
+    await tester.pump();
+    expect(
+      find.text('Masukkan email atau nomor telepon yang valid'),
+      findsOneWidget,
+    );
+    expect(tombol().onPressed, isNull);
+    await tester.enterText(find.byType(TextFormField).at(0), 'dina@gmail.com');
+    await tester.enterText(find.byType(TextFormField).at(1), 'rahasia123');
+    await tester.pump();
+    expect(tombol().onPressed, isNotNull);
   });
 
   testWidgets('Masuk membuka halaman Daftar', (tester) async {
@@ -79,6 +92,7 @@ void main() {
     await tester.enterText(field.at(2), 'dina@gmail.com');
     await tester.enterText(field.at(3), 'rahasia123');
     await tester.enterText(field.at(4), 'beda12345');
+    await tester.pump();
     await tester.tap(find.widgetWithText(ElevatedButton, 'Daftar'));
     await tester.pump();
 

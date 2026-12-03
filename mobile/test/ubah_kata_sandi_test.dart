@@ -38,6 +38,7 @@ void main() {
     await tester.enterText(kolom.at(0), 'lama1234');
     await tester.enterText(kolom.at(1), 'pendek');
     await tester.enterText(kolom.at(2), 'beda');
+    await tester.pump();
     await tester.tap(find.text('Simpan Kata Sandi'));
     await tester.pump();
     expect(
@@ -49,12 +50,14 @@ void main() {
     // Kata sandi lama salah: pesan dari server, halaman tetap terbuka.
     await tester.enterText(kolom.at(1), 'baru12345');
     await tester.enterText(kolom.at(2), 'baru12345');
+    await tester.pump();
     await tester.tap(find.text('Simpan Kata Sandi'));
     await tester.pumpAndSettle();
     expect(find.text('Kata sandi lama tidak sesuai.'), findsOneWidget);
     expect(find.text('Buka'), findsNothing);
 
     await tester.enterText(kolom.at(0), ServerPalsu.sandiContoh);
+    await tester.pump();
     await tester.tap(find.text('Simpan Kata Sandi'));
     await tester.pumpAndSettle();
 

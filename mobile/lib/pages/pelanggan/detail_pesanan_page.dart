@@ -15,6 +15,7 @@ import '../../theme/app_colors.dart';
 import '../../widgets/teknisi_info_card.dart';
 import 'chat_teknisi_page.dart';
 import 'pembayaran_page.dart';
+import '../../widgets/indikator_tombol.dart';
 
 /// Detail pesanan setelah teknisi ditemukan: data teknisi, garis waktu
 /// status, dan pembayaran.
@@ -42,6 +43,9 @@ class DetailPesananPage extends StatefulWidget {
 class _DetailPesananPageState extends State<DetailPesananPage> {
   bool _komponenTerbuka = false;
   bool _memproses = false;
+
+  /// Jawaban yang sedang dikirim (true = setuju), untuk indikator tombol.
+  bool? _jawaban;
 
   late PesananPelanggan _p = widget.pesanan;
   Timer? _timerPeriksa;
@@ -114,7 +118,10 @@ class _DetailPesananPageState extends State<DetailPesananPage> {
 
   Future<void> _tanggapi({required bool setuju}) async {
     if (_memproses) return;
-    setState(() => _memproses = true);
+    setState(() {
+      _memproses = true;
+      _jawaban = setuju;
+    });
     try {
       final hasil = await OrderService.instance.tanggapiBiaya(
         _p,
@@ -126,7 +133,12 @@ class _DetailPesananPageState extends State<DetailPesananPage> {
       _pesan(e.pesan);
       await _segarkan();
     } finally {
-      if (mounted) setState(() => _memproses = false);
+      if (mounted) {
+        setState(() {
+          _memproses = false;
+          _jawaban = null;
+        });
+      }
     }
   }
 
@@ -240,6 +252,7 @@ class _DetailPesananPageState extends State<DetailPesananPage> {
                 tagihan: _tagihan,
                 onSetuju: _setujuiBiaya,
                 onTolak: _tolakBiaya,
+                jawabanDikirim: _jawaban,
               ),
             ),
           const SizedBox(height: 12),
@@ -358,10 +371,14 @@ class _KartuPersetujuanBiaya extends StatelessWidget {
   final VoidCallback onSetuju;
   final VoidCallback onTolak;
 
+  /// Jawaban yang sedang dikirim ke server; `null` bila tidak ada.
+  final bool? jawabanDikirim;
+
   const _KartuPersetujuanBiaya({
     required this.tagihan,
     required this.onSetuju,
     required this.onTolak,
+    this.jawabanDikirim,
   });
 
   @override
@@ -445,7 +462,8 @@ class _KartuPersetujuanBiaya extends StatelessWidget {
                   label: 'Tolak',
                   ikon: Icons.close,
                   warna: AppColors.merah,
-                  aktif: true,
+                  aktif: jawabanDikirim == null,
+                  memproses: jawabanDikirim == false,
                   onTap: onTolak,
                 ),
               ),
@@ -455,7 +473,8 @@ class _KartuPersetujuanBiaya extends StatelessWidget {
                   label: 'Setuju',
                   ikon: Icons.check,
                   warna: AppColors.biru,
-                  aktif: true,
+                  aktif: jawabanDikirim == null,
+                  memproses: jawabanDikirim == true,
                   utama: true,
                   onTap: onSetuju,
                 ),
@@ -673,6 +692,9 @@ class _TombolAksi extends StatelessWidget {
   /// Aksi utama digambar penuh agar menonjol dari aksi sekunder.
   final bool utama;
 
+  /// Aksi ini sedang dikirim: ikon diganti indikator putar.
+  final bool memproses;
+
   const _TombolAksi({
     required this.label,
     required this.ikon,
@@ -680,6 +702,7 @@ class _TombolAksi extends StatelessWidget {
     required this.aktif,
     required this.onTap,
     this.utama = false,
+    this.memproses = false,
   });
 
   @override
@@ -694,7 +717,7 @@ class _TombolAksi extends StatelessWidget {
         height: 48,
         child: FilledButton.icon(
           onPressed: aktif ? onTap : null,
-          icon: Icon(ikon, size: 18),
+          icon: memproses ? const IndikatorTombol() : Icon(ikon, size: 18),
           label: Text(label),
           style: FilledButton.styleFrom(
             backgroundColor: warna,
@@ -708,7 +731,7 @@ class _TombolAksi extends StatelessWidget {
       height: 48,
       child: OutlinedButton.icon(
         onPressed: aktif ? onTap : null,
-        icon: Icon(ikon, size: 18),
+        icon: memproses ? const IndikatorTombol() : Icon(ikon, size: 18),
         label: Text(label),
         style: OutlinedButton.styleFrom(
           foregroundColor: warna,

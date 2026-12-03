@@ -160,6 +160,11 @@ void main() {
 
     await buka(tester, BuatPesananPage(layanan: cek));
     expect(find.text('Keluhan'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('Ceritakan kondisi AC (opsional)'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Ceritakan kondisi AC (opsional)'), findsOneWidget);
   });
 
@@ -174,10 +179,13 @@ void main() {
     await tester.tap(find.text('Split'));
     await tester.tap(find.text('1 PK'));
     await isiAlamat(tester, 'Ruang tamu');
-    await tester.tap(find.text('Lanjut'));
     await tester.pumpAndSettle();
-    expect(find.text('Jenis freon wajib dipilih'), findsOneWidget);
-    expect(find.text('Ringkasan Pembayaran'), findsNothing);
+    // Jenis freon belum dipilih: Lanjut nonaktif dan kekurangannya disebut.
+    final lanjut = tester.widget<ElevatedButton>(
+      find.widgetWithText(ElevatedButton, 'Lanjut'),
+    );
+    expect(lanjut.onPressed, isNull);
+    expect(find.text('Lengkapi: jenis freon'), findsOneWidget);
 
     await tester.tap(find.text('R32'));
     await tester.pump();

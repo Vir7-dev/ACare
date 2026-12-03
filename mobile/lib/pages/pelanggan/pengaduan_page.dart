@@ -400,7 +400,12 @@ class _PengaduanPageState extends State<PengaduanPage> {
                   width: double.infinity,
                   height: 48,
                   child: ElevatedButton.icon(
-                    onPressed: _kirim,
+                    // Aktif setelah jenis masalah dipilih dan kronologi diisi.
+                    onPressed:
+                        _jenisDipilih != null &&
+                            _kronologi.text.trim().isNotEmpty
+                        ? _kirim
+                        : null,
                     iconAlignment: IconAlignment.end,
                     icon: const Icon(Icons.send_outlined, size: 18),
                     label: const Text('Kirim Laporan Pengaduan'),

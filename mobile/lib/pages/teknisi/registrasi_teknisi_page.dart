@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 
 import 'package:image_picker/image_picker.dart';
 
+import '../../widgets/hanya_angka.dart';
+
 import '../../services/api_client.dart';
 import '../../services/auth_service.dart';
 import '../../services/perangkat.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/validasi_form.dart';
 
 class RegistrasiTeknisiPage extends StatefulWidget {
   const RegistrasiTeknisiPage({super.key});
@@ -14,10 +17,17 @@ class RegistrasiTeknisiPage extends StatefulWidget {
   State<RegistrasiTeknisiPage> createState() => _RegistrasiTeknisiPageState();
 }
 
-class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage> {
+class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage>
+    with PantauForm<RegistrasiTeknisiPage> {
+  @override
+  GlobalKey<FormState> get kunciForm => formKey;
+
   final formKey = GlobalKey<FormState>();
 
   int tahap = 1;
+
+  /// Pendaftaran sudah terkirim; halaman boleh ditutup dari tahap mana pun.
+  bool _terdaftar = false;
   bool sembunyikanPassword = true;
   bool setuju = false;
 
@@ -80,12 +90,25 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage> {
     return null;
   }
 
+  /// Tombol lanjut tahap ini aktif bila isiannya sudah valid.
+  bool get _tahapValid => switch (tahap) {
+    1 => formValid,
+    2 => daftarDokumen.keys.every(dokumen.containsKey),
+    _ => formValid && setuju,
+  };
+
+  void _keTahap(int t) {
+    setState(() => tahap = t);
+    // Isian tahap baru dibangun dulu, baru diperiksa.
+    WidgetsBinding.instance.addPostFrameCallback((_) => periksaForm());
+  }
+
   void lanjut() {
     // Galat server lama dibuang; pengguna mungkin sudah memperbaikinya.
     galatServer = {};
     if (tahap == 1) {
       if (!formKey.currentState!.validate()) return;
-      setState(() => tahap = 2);
+      _keTahap(2);
       return;
     }
 
@@ -103,7 +126,7 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage> {
         return;
       }
 
-      setState(() => tahap = 3);
+      _keTahap(3);
       return;
     }
 
@@ -165,7 +188,14 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage> {
         ],
       ),
     );
-    if (mounted) Navigator.of(context).maybePop();
+    if (!mounted) return;
+    // Pendaftaran selesai: tutup halaman langsung ke Masuk, bukan mundur
+    // ke tahap sebelumnya.
+    setState(() => _terdaftar = true);
+    // Tunggu PopScope dibangun ulang (canPop = true) sebelum menutup.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.of(context).pop();
+    });
   }
 
   /// Galat kolom ditampilkan di tahapnya; galat dokumen atau koneksi lewat
@@ -180,11 +210,14 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage> {
     setState(() {
       mengirim = false;
       galatServer = e.galatKolom;
+      nilaiGalat = {};
       if (tahapGalat != null) tahap = tahapGalat;
     });
     if (tahapGalat != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) formKey.currentState?.validate();
+        if (!mounted) return;
+        formKey.currentState?.validate();
+        periksaForm();
       });
     }
     final lain = e.galatKolom.entries
@@ -206,8 +239,19 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage> {
   String? Function(String?) dgnServer(
     String kolom, [
     String? Function(String?)? lokal,
-  ]) =>
-      (v) => (lokal ?? wajib)(v) ?? galatServer[kolom];
+  ]) => (v) {
+    final salah = (lokal ?? wajib)(v);
+    if (salah != null) return salah;
+    final galat = galatServer[kolom];
+    if (galat == null) return null;
+    // Galat server berlaku untuk nilai yang dikirim saja; begitu kolom
+    // diubah, galat hilang dan tombol bisa ditekan lagi.
+    final dikirim = nilaiGalat.putIfAbsent(kolom, () => v ?? '');
+    return v == dikirim ? galat : null;
+  };
+
+  /// Nilai kolom saat galat server diterima.
+  Map<String, String> nilaiGalat = {};
 
   Future<void> pilihDokumen(String jenis) async {
     final berkas = await Perangkat.ambilFoto();
@@ -225,7 +269,7 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage> {
 
   void kembali() {
     if (tahap > 1) {
-      setState(() => tahap--);
+      _keTahap(tahap - 1);
     } else {
       Navigator.maybePop(context);
     }
@@ -253,6 +297,7 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage> {
           TextFormField(
             controller: controller,
             keyboardType: keyboard,
+            inputFormatters: hanyaAngka(keyboard),
             validator: validator ?? wajib,
             obscureText: passwordField && sembunyikanPassword,
             style: const TextStyle(fontSize: 12),
@@ -311,9 +356,10 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage> {
     required String teks,
     required VoidCallback aksi,
     bool utama = true,
+    bool aktif = true,
   }) {
     return ElevatedButton(
-      onPressed: mengirim ? null : aksi,
+      onPressed: mengirim || !aktif ? null : aksi,
       style: ElevatedButton.styleFrom(
         backgroundColor: utama ? AppColors.biru : Colors.white,
         foregroundColor: utama ? Colors.white : AppColors.biru,
@@ -516,7 +562,7 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage> {
         const SizedBox(height: 10),
         Align(
           alignment: Alignment.centerRight,
-          child: tombol(teks: 'Selanjutnya', aksi: lanjut),
+          child: tombol(teks: 'Selanjutnya', aksi: lanjut, aktif: _tahapValid),
         ),
         const SizedBox(height: 14),
         const Text(
@@ -526,6 +572,14 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage> {
         const Text(
           'Syarat dan Ketentuan ACare',
           style: TextStyle(fontSize: 11, color: AppColors.biru),
+        ),
+        const SizedBox(height: 8),
+        // Jalan kembali ke halaman Masuk (sama dengan Daftar pelanggan).
+        Center(
+          child: TextButton(
+            onPressed: () => Navigator.of(context).maybePop(),
+            child: const Text('Sudah punya akun? Masuk'),
+          ),
         ),
       ],
     );
@@ -589,7 +643,7 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             tombol(teks: 'Kembali', aksi: kembali, utama: false),
-            tombol(teks: 'Selanjutnya', aksi: lanjut),
+            tombol(teks: 'Selanjutnya', aksi: lanjut, aktif: _tahapValid),
           ],
         ),
       ],
@@ -724,7 +778,7 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             tombol(teks: 'Kembali', aksi: kembali, utama: false),
-            tombol(teks: 'Registrasi', aksi: lanjut),
+            tombol(teks: 'Registrasi', aksi: lanjut, aktif: _tahapValid),
           ],
         ),
       ],
@@ -744,45 +798,61 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SizedBox(
-              width: double.infinity,
-              height: constraints.maxHeight,
-              child: Stack(
-                children: [
-                  Positioned.fill(child: CustomPaint(painter: _LatarPainter())),
-                  SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(18, 95, 18, 30),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 400),
-                        child: Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.fromLTRB(15, 22, 15, 18),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(18),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.12),
-                                blurRadius: 12,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
+    // Tombol/gesture kembali di tahap 2-3 mundur satu tahap (isian tetap
+    // tersimpan); di tahap 1 kembali ke halaman masuk.
+    return PopScope(
+      canPop: tahap == 1 || _terdaftar,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) kembali();
+      },
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return SizedBox(
+                width: double.infinity,
+                height: constraints.maxHeight,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: CustomPaint(painter: _LatarPainter()),
+                    ),
+                    SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(18, 95, 18, 30),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 400),
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.fromLTRB(15, 22, 15, 18),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(18),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.12),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: Form(
+                              key: formKey,
+                              autovalidateMode:
+                                  AutovalidateMode.onUserInteraction,
+                              onChanged: periksaForm,
+                              child: isiTahap(),
+                            ),
                           ),
-                          child: Form(key: formKey, child: isiTahap()),
                         ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-            );
-          },
+                  ],
+                ),
+              );
+            },
+          ),
         ),
       ),
     );

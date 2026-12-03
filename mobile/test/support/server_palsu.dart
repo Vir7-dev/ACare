@@ -608,8 +608,17 @@ class ServerPalsu {
     if (bayar['jenis'] == 'pelunasan') majukan(idPesanan, 'selesai');
   }
 
+  /// Jeda setiap respons, untuk menguji tampilan saat menunggu server.
+  Duration jeda = Duration.zero;
+
   /// token -> id akun.
   final Map<String, int> token = {};
+
+  /// Kode verifikasi lupa kata sandi yang "dikirim ke email".
+  static const kodeResetContoh = '123456';
+
+  /// email -> kode verifikasi yang masih berlaku.
+  final Map<String, String> kodeReset = {};
 
   /// Pendapatan teknisi contoh (Andi), terbaru dulu.
   final List<Map<String, dynamic>> pendapatanTeknisi = [
@@ -763,6 +772,7 @@ class ServerPalsu {
   }
 
   Future<http.Response> _tangani(http.Request r) async {
+    if (jeda > Duration.zero) await Future<void>.delayed(jeda);
     final path = r.url.path.replaceFirst('/api', '');
     log.add('${r.method} $path');
     final multipart =
@@ -805,6 +815,42 @@ class ServerPalsu {
         };
         akun.add(baru);
         return _json(201, {'message': 'OK', 'pengguna': _publik(baru)});
+
+      case 'POST /lupa-kata-sandi':
+        final email = '${isi['email'] ?? ''}'.trim().toLowerCase();
+        if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+          return _galat({'email': 'Format email tidak valid.'});
+        }
+        // Seperti server asli: jawaban sama walau email tidak terdaftar,
+        // supaya tidak bisa dipakai menebak email orang lain.
+        if (akun.any((a) => a['email'] == email)) {
+          kodeReset[email] = kodeResetContoh;
+        }
+        return _json(200, {
+          'message':
+              'Bila email terdaftar, kode verifikasi sudah dikirim. '
+              'Kode berlaku 15 menit.',
+        });
+
+      case 'POST /lupa-kata-sandi/atur-ulang':
+        final email = '${isi['email'] ?? ''}'.trim().toLowerCase();
+        if (kodeReset[email] == null || kodeReset[email] != isi['kode']) {
+          return _galat({
+            'kode': 'Kode verifikasi salah atau sudah kedaluwarsa.',
+          });
+        }
+        final baru = '${isi['kata_sandi'] ?? ''}';
+        if (baru.length < 8) {
+          return _galat({'kata_sandi': 'Kata sandi minimal 8 karakter.'});
+        }
+        kodeReset.remove(email);
+        akun.firstWhere((a) => a['email'] == email)['kata_sandi'] = baru;
+        // Semua perangkat yang masuk dengan akun ini dikeluarkan.
+        final id = akun.firstWhere((a) => a['email'] == email)['id'];
+        token.removeWhere((_, v) => v == id);
+        return _json(200, {
+          'message': 'Kata sandi berhasil diatur ulang. Silakan masuk.',
+        });
 
       case 'POST /masuk':
         final id = '${isi['identitas']}'.trim();

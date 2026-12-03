@@ -46,6 +46,13 @@ class SesiPengguna {
     await p.setString(_kNama, nama.trim());
   }
 
+  /// Email yang diisi otomatis di layar Masuk (misal setelah atur ulang
+  /// kata sandi).
+  static Future<void> simpanEmail(String email) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_kEmail, email.trim());
+  }
+
   static Future<String?> akunNama() => _baca(_kAkunNama);
   static Future<String?> telepon() => _baca(_kTelepon);
   static Future<String?> email() => _baca(_kEmail);

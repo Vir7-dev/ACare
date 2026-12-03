@@ -47,9 +47,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Tambah Alamat'), findsWidgets);
 
-    await tester.tap(find.text('Simpan'));
-    await tester.pump();
-    expect(find.text('Kolom ini wajib diisi.'), findsNWidgets(2));
+    // Form kosong: tombol Simpan nonaktif.
+    final simpan = find.ancestor(
+      of: find.text('Simpan'),
+      matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+    );
+    expect(tester.widget<ButtonStyleButton>(simpan).onPressed, isNull);
 
     await tester.enterText(find.byType(TextField).first, 'Nagoya Hill');
     await tester.testTextInput.receiveAction(TextInputAction.search);
@@ -84,6 +87,7 @@ void main() {
       ),
       'Perumahan Batu Aji Blok D No. 1, Batam',
     );
+    await tester.pump();
     await tester.tap(find.text('Simpan'));
     await tester.pumpAndSettle();
 

@@ -8,6 +8,7 @@ import '../../services/api_client.dart';
 import '../../services/perangkat.dart';
 import '../../services/teknisi_service.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/indikator_tombol.dart';
 
 /// Tahap akhir pekerjaan: teknisi mengunggah foto sebelum & sesudah serta
 /// catatan pengerjaan, lalu menyelesaikan pesanan (UC-23).
@@ -21,6 +22,19 @@ class UploadBuktiPage extends StatefulWidget {
 
 class _UploadBuktiPageState extends State<UploadBuktiPage> {
   final _catatan = TextEditingController();
+
+  /// Foto sebelum & sesudah serta catatan wajib ada sebelum bisa dikirim.
+  bool get _lengkap =>
+      _fotoSebelum != null &&
+      _fotoSesudah != null &&
+      _catatan.text.trim().isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    _catatan.addListener(() => setState(() {}));
+  }
+
   XFile? _fotoSebelum;
   XFile? _fotoSesudah;
   final List<XFile> _fotoTambahan = [];
@@ -233,9 +247,15 @@ class _UploadBuktiPageState extends State<UploadBuktiPage> {
               width: double.infinity,
               height: 48,
               child: FilledButton.icon(
-                onPressed: _selesaikan,
-                icon: const Icon(Icons.check_circle_outline, size: 18),
-                label: const Text('Konfirmasi & Selesaikan Order'),
+                onPressed: _mengirim || !_lengkap ? null : _selesaikan,
+                icon: _mengirim
+                    ? const IndikatorTombol()
+                    : const Icon(Icons.check_circle_outline, size: 18),
+                label: Text(
+                  _mengirim
+                      ? 'Mengunggah bukti...'
+                      : 'Konfirmasi & Selesaikan Order',
+                ),
                 style: FilledButton.styleFrom(backgroundColor: AppColors.biru),
               ),
             ),
