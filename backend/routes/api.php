@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\LayananController;
 use App\Http\Controllers\Api\PembayaranController;
 use App\Http\Controllers\Api\PerangkatController;
 use App\Http\Controllers\Api\PesananController;
+use App\Http\Controllers\Api\PesanController;
 use App\Http\Controllers\Api\ProfilController;
 use App\Http\Controllers\Api\TeknisiController;
 use App\Http\Controllers\Api\XenditWebhookController;
@@ -49,11 +50,17 @@ Route::middleware(['auth:sanctum', 'akun.aktif'])->group(function () {
         Route::get('/pesanan/{id}', [PesananController::class, 'show'])->whereNumber('id')->name('api.pesanan.detail');
         Route::post('/pesanan/{id}/batal', [PesananController::class, 'batal'])->whereNumber('id')->name('api.pesanan.batal');
         Route::post('/pesanan/{id}/biaya', [PesananController::class, 'biaya'])->whereNumber('id')->name('api.pesanan.biaya');
+        Route::post('/pesanan/{id}/foto-kondisi', [PesananController::class, 'fotoKondisi'])->whereNumber('id')->name('api.pesanan.foto-kondisi');
         Route::post('/pesanan/{id}/pembayaran/{idPembayaran}/bayar', [PembayaranController::class, 'bayar'])
             ->whereNumber(['id', 'idPembayaran'])->middleware('throttle:20,1')->name('api.pesanan.bayar');
         Route::post('/pesanan/{id}/pembayaran/{idPembayaran}/simulasi-lunas', [PembayaranController::class, 'simulasi'])
             ->whereNumber(['id', 'idPembayaran'])->name('api.pesanan.simulasi-lunas');
     });
+
+    // Chat pelanggan ↔ teknisi dalam satu pesanan.
+    Route::get('/pesanan/{id}/pesan', [PesanController::class, 'index'])->whereNumber('id')->name('api.pesanan.pesan');
+    Route::post('/pesanan/{id}/pesan', [PesanController::class, 'store'])->whereNumber('id')
+        ->middleware('throttle:30,1')->name('api.pesanan.pesan.kirim');
 
     // Foto bukti pengerjaan: pelanggan pemilik pesanan dan teknisinya.
     Route::get('/pesanan/{id}/foto/{idFoto}', [TeknisiController::class, 'foto'])

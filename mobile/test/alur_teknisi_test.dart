@@ -106,6 +106,27 @@ void main() {
     expect(server().teknisiOnline, isFalse);
   });
 
+  testWidgets('Menuju lokasi: posisi dikirim tiap 15 detik', (tester) async {
+    server().tawarkan();
+    await buka(tester);
+    await online(tester);
+    await tester.tap(find.text('Terima Pesanan'));
+    await tester.pumpAndSettle();
+    final awal = server().log.where((l) => l == 'PUT /teknisi/lokasi').length;
+
+    // 30 detik pemeriksaan berkala (tiap 3 detik) selama menuju lokasi.
+    for (var i = 0; i < 10; i++) {
+      await periksa(tester);
+    }
+    final kirim =
+        server().log.where((l) => l == 'PUT /teknisi/lokasi').length - awal;
+    expect(kirim, inInclusiveRange(2, 3));
+
+    layanan.reset();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('Alur kerja lengkap: terima, cek, ajukan biaya, disetujui, '
       'upload bukti, komisi masuk', (tester) async {
     final p = server().tawarkan();

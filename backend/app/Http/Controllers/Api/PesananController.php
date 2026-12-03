@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\BuatPesananRequest;
 use App\Http\Resources\PesananResource;
 use App\Models\DetailPesanan;
+use App\Models\FotoBuktiPengerjaan;
 use App\Models\Pembayaran;
 use App\Models\Pesanan;
 use App\Services\AlurPesanan;
@@ -25,7 +26,10 @@ use Illuminate\Support\Facades\DB;
  */
 class PesananController extends Controller
 {
-    private const RELASI = ['detail.layanan', 'lokasi', 'pembayaran', 'teknisi.pengguna'];
+    private const RELASI = ['detail.layanan', 'lokasi', 'pembayaran', 'teknisi.pengguna', 'fotoBukti'];
+
+    /** Batas foto kondisi AC per pesanan. */
+    public const MAKS_FOTO_KONDISI = 3;
 
     public function __construct(private AlurPesanan $alur, private Xendit $xendit) {}
 
@@ -162,6 +166,42 @@ class PesananController extends Controller
                 }
             }
         });
+
+        return new PesananResource($pesanan->refresh()->load(self::RELASI));
+    }
+
+    /**
+     * Foto kondisi AC dari pelanggan (opsional, maks. 3), diunggah setelah
+     * pesanan dibuat dan sebelum pesanan selesai. Dilihat teknisi di tawaran
+     * dan pekerjaannya.
+     */
+    public function fotoKondisi(Request $request, int $id): JsonResponse|PesananResource
+    {
+        $request->validate(
+            ['foto' => ['required', 'file', 'mimes:jpg,jpeg,png', 'max:5120']],
+            ['required' => 'Foto wajib diunggah.', 'mimes' => 'Foto harus berformat jpg atau png.',
+                'max' => 'Ukuran foto maksimal 5 MB.'],
+        );
+        $pesanan = $this->milik($request, $id);
+
+        if (in_array($pesanan->status_pesanan, [Pesanan::SELESAI, Pesanan::DIBATALKAN], true)) {
+            return response()->json([
+                'message' => 'Pesanan sudah berakhir, foto tidak bisa ditambahkan.',
+                'kode' => 'pesanan_berakhir',
+            ], 409);
+        }
+        if ($pesanan->fotoBukti()->where('tahap', 'kondisi')->count() >= self::MAKS_FOTO_KONDISI) {
+            return response()->json([
+                'message' => 'Maksimal '.self::MAKS_FOTO_KONDISI.' foto kondisi AC.',
+                'kode' => 'foto_kondisi_penuh',
+            ], 422);
+        }
+
+        $pesanan->fotoBukti()->create([
+            'tahap' => 'kondisi',
+            'path_foto' => $request->file('foto')
+                ->store('bukti-pengerjaan/'.$pesanan->id_pesanan, FotoBuktiPengerjaan::DISK),
+        ]);
 
         return new PesananResource($pesanan->refresh()->load(self::RELASI));
     }

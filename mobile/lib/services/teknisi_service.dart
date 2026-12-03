@@ -90,6 +90,9 @@ class TawaranPesanan {
   final double? latitude;
   final double? longitude;
 
+  /// Id foto kondisi AC dari pelanggan (dibuka lewat `/pesanan/{id}/foto/{idFoto}`).
+  final List<int> fotoKondisi;
+
   const TawaranPesanan({
     this.id = 0,
     required this.kode,
@@ -106,6 +109,7 @@ class TawaranPesanan {
     required this.catatan,
     this.latitude,
     this.longitude,
+    this.fotoKondisi = const [],
   });
 
   /// Dari `PekerjaanTeknisiResource` di backend.
@@ -149,6 +153,11 @@ class TawaranPesanan {
       catatan: catatan,
       latitude: (alamat['latitude'] as num?)?.toDouble(),
       longitude: (alamat['longitude'] as num?)?.toDouble(),
+      fotoKondisi: [
+        for (final f in (j['foto'] as List? ?? const []))
+          if (f is Map && f['tahap'] == 'kondisi' && f['id'] is int)
+            f['id'] as int,
+      ],
     );
   }
 }
@@ -364,6 +373,14 @@ class TeknisiService {
   /// lebih lama dari 30 menit tidak aktif).
   static Duration selangLokasi = const Duration(minutes: 5);
 
+  /// Selama menuju lokasi pelanggan, posisi dikirim lebih sering supaya
+  /// pelanggan bisa melacak teknisi di peta.
+  static Duration selangLokasiPerjalanan = const Duration(seconds: 15);
+
+  /// Putaran pemeriksaan sejak posisi terakhir dikirim saat menuju lokasi;
+  /// `null` = belum pernah dikirim untuk perjalanan ini.
+  int? _putaranLokasi;
+
   final ValueNotifier<bool> online = ValueNotifier(false);
   final ValueNotifier<TawaranPesanan?> tawaran = ValueNotifier(null);
   final ValueNotifier<PekerjaanTeknisi?> pekerjaan = ValueNotifier(null);
@@ -478,6 +495,21 @@ class TeknisiService {
       pekerjaan.value = data is Map<String, dynamic>
           ? PekerjaanTeknisi.dariJson(data)
           : null;
+      if (pekerjaan.value?.tahap == TahapPekerjaan.menuju) {
+        final perPutaran =
+            (selangLokasiPerjalanan.inMilliseconds /
+                    selangPeriksa.inMilliseconds)
+                .ceil();
+        final n = _putaranLokasi;
+        if (n == null || n + 1 >= perPutaran) {
+          _putaranLokasi = 0;
+          unawaited(_kirimLokasi());
+        } else {
+          _putaranLokasi = n + 1;
+        }
+      } else {
+        _putaranLokasi = null;
+      }
       if (pekerjaan.value != null || !online.value) {
         tawaran.value = null;
         return;
@@ -678,6 +710,7 @@ class TeknisiService {
   /// Kembalikan ke kondisi awal (dipakai test dan saat keluar akun).
   void reset() {
     _berhentiPeriksa();
+    _putaranLokasi = null;
     batasAktif = const Duration(seconds: 30);
     online.value = false;
     tawaran.value = null;

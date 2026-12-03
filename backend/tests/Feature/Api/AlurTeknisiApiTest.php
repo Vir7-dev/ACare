@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api;
 
 use App\Models\Layanan;
+use App\Models\Notifikasi;
 use App\Models\Pembayaran;
 use App\Models\Pendapatan;
 use App\Models\Pengguna;
@@ -185,6 +186,162 @@ class AlurTeknisiApiTest extends TestCase
             ->assertJsonPath('data.teknisi.plat_nomor', 'BP 1 AA')
             ->assertJsonPath('data.teknisi.lokasi.latitude', 1.135)
             ->assertJsonPath('data.bisa_dibatalkan', false);
+    }
+
+    public function test_pelanggan_melacak_posisi_teknisi_sampai_mulai_pengecekan(): void
+    {
+        $a = $this->teknisi('andi', 1.135, 104.045);
+        $id = $this->pesanDanBayar();
+        $this->sebagai($a)->postJson("/api/teknisi/tawaran/{$id}/terima")->assertOk();
+
+        // Teknisi bergerak: pelanggan melihat posisi terbaru.
+        $this->sebagai($a)->putJson('/api/teknisi/lokasi', ['latitude' => 1.13, 'longitude' => 104.05])->assertOk();
+        $this->sebagai($this->pelanggan)->getJson("/api/pesanan/{$id}")
+            ->assertJsonPath('data.teknisi.lokasi.latitude', 1.13)
+            ->assertJsonPath('data.teknisi.lokasi.longitude', 104.05);
+
+        // Tiba: posisi masih dibagikan.
+        $this->sebagai($a)->postJson("/api/teknisi/pekerjaan/{$id}/tiba")->assertOk();
+        $this->sebagai($this->pelanggan)->getJson("/api/pesanan/{$id}")
+            ->assertJsonPath('data.teknisi.lokasi.latitude', 1.13);
+
+        // Mulai pengecekan: posisi tidak dibagikan lagi.
+        $this->sebagai($a)->postJson("/api/teknisi/pekerjaan/{$id}/pengecekan")->assertOk();
+        $this->sebagai($this->pelanggan)->getJson("/api/pesanan/{$id}")
+            ->assertJsonPath('data.teknisi.lokasi', null);
+    }
+
+    public function test_foto_kondisi_ac_dilihat_teknisi_yang_ditawari(): void
+    {
+        $a = $this->teknisi('andi', 1.135, 104.045);
+        $lain = $this->teknisi('budi', 1.5, 104.5, ['status_ketersediaan' => 'tidak_tersedia']);
+
+        $res = $this->sebagai($this->pelanggan)->postJson('/api/pesanan', [
+            'id_layanan' => Layanan::where('nama_layanan', 'Service AC')->value('id_layanan'),
+            'jumlah_unit' => 1, 'jenis_ac' => 'split', 'pk' => 1,
+            'id_lokasi' => $this->pelanggan->lokasi()->value('id_lokasi'),
+            'jadwal_service' => now()->toIso8601String(),
+        ])->assertCreated();
+        $id = $res->json('data.id');
+
+        // Pelanggan mengunggah foto kondisi AC sebelum membayar.
+        $this->sebagai($this->pelanggan)->post("/api/pesanan/{$id}/foto-kondisi", [
+            'foto' => UploadedFile::fake()->image('ac.jpg'),
+        ], ['Accept' => 'application/json'])->assertOk()
+            ->assertJsonCount(1, 'data.foto_kondisi');
+        $this->sebagai($this->pelanggan)->post("/api/pesanan/{$id}/foto-kondisi", [
+            'foto' => UploadedFile::fake()->create('catatan.pdf', 10, 'application/pdf'),
+        ], ['Accept' => 'application/json'])->assertStatus(422);
+
+        $this->sebagai($this->pelanggan)
+            ->postJson("/api/pesanan/{$id}/pembayaran/{$res->json('data.pembayaran.0.id')}/simulasi-lunas")
+            ->assertOk();
+
+        // Teknisi yang ditawari melihat foto di tawaran dan bisa membukanya.
+        $tawaran = $this->tawaranUntuk($a)->assertJsonPath('data.id', $id)
+            ->assertJsonPath('data.foto.0.tahap', 'kondisi');
+        $idFoto = $tawaran->json('data.foto.0.id');
+        $this->sebagai($a)->get("/api/pesanan/{$id}/foto/{$idFoto}")->assertOk();
+        // Teknisi lain tidak bisa.
+        $this->sebagai($lain)->get("/api/pesanan/{$id}/foto/{$idFoto}")->assertNotFound();
+
+        // Maksimal 3 foto kondisi.
+        foreach ([2, 3] as $n) {
+            $this->sebagai($this->pelanggan)->post("/api/pesanan/{$id}/foto-kondisi", [
+                'foto' => UploadedFile::fake()->image("ac{$n}.png"),
+            ], ['Accept' => 'application/json'])->assertOk()->assertJsonCount($n, 'data.foto_kondisi');
+        }
+        $this->sebagai($this->pelanggan)->post("/api/pesanan/{$id}/foto-kondisi", [
+            'foto' => UploadedFile::fake()->image('ac4.png'),
+        ], ['Accept' => 'application/json'])->assertStatus(422)
+            ->assertJsonPath('kode', 'foto_kondisi_penuh');
+
+        // Setelah diterima, foto tetap bisa dibuka teknisi pesanan ini.
+        $this->sebagai($a)->postJson("/api/teknisi/tawaran/{$id}/terima")->assertOk()
+            ->assertJsonCount(3, 'data.foto');
+        $this->sebagai($a)->get("/api/pesanan/{$id}/foto/{$idFoto}")->assertOk();
+    }
+
+    public function test_foto_kondisi_ditolak_setelah_pesanan_berakhir(): void
+    {
+        $res = $this->sebagai($this->pelanggan)->postJson('/api/pesanan', [
+            'id_layanan' => Layanan::where('nama_layanan', 'Cuci AC')->value('id_layanan'),
+            'jumlah_unit' => 1, 'jenis_ac' => 'split', 'pk' => 1,
+            'id_lokasi' => $this->pelanggan->lokasi()->value('id_lokasi'),
+            'jadwal_service' => now()->toIso8601String(),
+        ])->assertCreated();
+        $id = $res->json('data.id');
+        $this->sebagai($this->pelanggan)->postJson("/api/pesanan/{$id}/batal")->assertOk();
+
+        $this->sebagai($this->pelanggan)->post("/api/pesanan/{$id}/foto-kondisi", [
+            'foto' => UploadedFile::fake()->image('ac.jpg'),
+        ], ['Accept' => 'application/json'])->assertStatus(409)
+            ->assertJsonPath('kode', 'pesanan_berakhir');
+    }
+
+    public function test_chat_pelanggan_dan_teknisi_selama_pesanan_berjalan(): void
+    {
+        $a = $this->teknisi('andi', 1.135, 104.045);
+        $id = $this->pesanDanBayar();
+
+        // Belum ada teknisi: chat belum bisa dipakai.
+        $this->sebagai($this->pelanggan)->postJson("/api/pesanan/{$id}/pesan", ['isi' => 'Halo'])
+            ->assertStatus(409)->assertJsonPath('kode', 'chat_ditutup');
+
+        $this->sebagai($a)->postJson("/api/teknisi/tawaran/{$id}/terima")->assertOk();
+
+        $this->sebagai($this->pelanggan)->postJson("/api/pesanan/{$id}/pesan", ['isi' => '  Pagar hitam ya, Pak  '])
+            ->assertCreated()
+            ->assertJsonPath('data.isi', 'Pagar hitam ya, Pak')
+            ->assertJsonPath('data.dari_saya', true);
+        $this->sebagai($this->pelanggan)->postJson("/api/pesanan/{$id}/pesan", ['isi' => '   '])
+            ->assertStatus(422);
+
+        // Teknisi menerima notifikasi pesan baru.
+        $notif = Notifikasi::query()->where('id_penerima', $a->id_pengguna)
+            ->where('tipe_notifikasi', 'pesan')->first();
+        $this->assertNotNull($notif);
+        $this->assertSame('Pesan dari Dina', $notif->judul);
+
+        // Teknisi membaca (pesan pelanggan ditandai dibaca) lalu membalas.
+        $daftar = $this->sebagai($a)->getJson("/api/pesanan/{$id}/pesan")->assertOk()
+            ->assertJsonPath('bisa_kirim', true)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.dari_saya', false);
+        $idPertama = $daftar->json('data.0.id');
+        $this->sebagai($a)->postJson("/api/pesanan/{$id}/pesan", ['isi' => 'Siap, 10 menit lagi'])
+            ->assertCreated();
+
+        // Pelanggan hanya mengambil pesan yang lebih baru.
+        $this->sebagai($this->pelanggan)->getJson("/api/pesanan/{$id}/pesan?setelah={$idPertama}")
+            ->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.isi', 'Siap, 10 menit lagi')
+            ->assertJsonPath('data.0.dari_saya', false);
+        $this->sebagai($this->pelanggan)->getJson("/api/pesanan/{$id}/pesan")
+            ->assertJsonPath('data.0.dibaca', true);
+
+        // Pengguna lain tidak bisa membaca maupun mengirim.
+        $lain = $this->teknisi('budi', 1.2, 104.1);
+        $this->sebagai($lain)->getJson("/api/pesanan/{$id}/pesan")->assertNotFound();
+        $this->sebagai($lain)->postJson("/api/pesanan/{$id}/pesan", ['isi' => 'x'])->assertNotFound();
+    }
+
+    public function test_chat_ditutup_setelah_pesanan_selesai_tapi_riwayat_tetap_bisa_dibaca(): void
+    {
+        $a = $this->teknisi('andi', 1.135, 104.045);
+        $id = $this->pesanDanBayar('Cuci AC');
+        $this->sampaiPengecekan($a, $id);
+        $this->sebagai($this->pelanggan)->postJson("/api/pesanan/{$id}/pesan", ['isi' => 'Terima kasih'])
+            ->assertCreated();
+        $this->sebagai($a)->postJson("/api/teknisi/pekerjaan/{$id}/tanpa-biaya")->assertOk();
+        $this->selesaikan($a, $id)->assertOk();
+        $this->assertSame(Pesanan::SELESAI, Pesanan::find($id)->status_pesanan);
+
+        $this->sebagai($this->pelanggan)->postJson("/api/pesanan/{$id}/pesan", ['isi' => 'Halo lagi'])
+            ->assertStatus(409);
+        $this->sebagai($this->pelanggan)->getJson("/api/pesanan/{$id}/pesan")->assertOk()
+            ->assertJsonPath('bisa_kirim', false)
+            ->assertJsonCount(1, 'data');
     }
 
     public function test_tawaran_kedaluwarsa_tidak_bisa_diterima(): void

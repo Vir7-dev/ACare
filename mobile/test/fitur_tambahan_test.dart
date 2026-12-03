@@ -127,7 +127,20 @@ void main() {
     await tester.pumpAndSettle();
     // Pesan cepat terkirim (chip + gelembung) dan dibalas.
     expect(find.text('Saya sedang menuju lokasi.'), findsNWidgets(2));
-    expect(find.text('Baik, Pak. Terima kasih, saya tunggu ya.'), findsWidgets);
+    expect(
+      ServerPalsu.aktif.chat.values.single.single['isi'],
+      'Saya sedang menuju lokasi.',
+    );
+    // Balasan pelanggan diambil pemeriksaan berkala.
+    ServerPalsu.aktif.chat.values.single.add({
+      'id': 99,
+      'dari': 1,
+      'isi': 'Baik, Pak. Saya tunggu.',
+      'waktu': DateTime(2026, 11, 26, 14, 31).toIso8601String(),
+    });
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+    expect(find.text('Baik, Pak. Saya tunggu.'), findsOneWidget);
 
     layanan.reset();
     await tester.pumpWidget(const SizedBox());
@@ -191,5 +204,71 @@ void main() {
     expect(find.text('Ukuran foto maksimal 5MB'), findsOneWidget);
     expect(find.byKey(const Key('pratinjau-foto-kondisi')), findsNothing);
     await tester.pumpAndSettle();
+  });
+
+  test('Foto kondisi AC diunggah setelah pesanan dibuat', () async {
+    await ServerPalsu.masukPelanggan();
+    final dibuat = await OrderService.instance.buat(
+      PesananPelanggan(
+        idLokasi: 1,
+        layanan: OrderService.layananDenganNama('Service AC'),
+        jumlahUnit: 1,
+        jenisAc: JenisAc.split,
+        pk: 1,
+        alamat: 'Perumahan Batu Aji Blok C No. 12, Batam',
+        detailAlamat: 'Pagar hitam',
+        jadwal: DateTime.now(),
+        metodeBayar: 'QRIS',
+        biayaAwal: 100000,
+        fotoKondisi: XFile.fromData(
+          Uint8List.fromList([1, 2, 3]),
+          name: 'ac.jpg',
+        ),
+      ),
+    );
+    expect(dibuat.idFotoKondisi, hasLength(1));
+    expect(
+      ServerPalsu.aktif.log,
+      contains('POST /pesanan/${dibuat.id}/foto-kondisi'),
+    );
+  });
+
+  testWidgets('Teknisi melihat foto kondisi AC di kartu tawaran', (
+    tester,
+  ) async {
+    final layanan = TeknisiService.instance..reset();
+    addTearDown(layanan.reset);
+    Perangkat.koordinatSaatIni = () async => const LatLng(1.135, 104.045);
+    ukuranHp(tester, tinggi: 2000);
+    final p = ServerPalsu.aktif.tawarkan();
+    p['foto'] = [
+      {'id': 501, 'tahap': 'kondisi'},
+    ];
+    await ServerPalsu.masukTeknisi();
+    await tester.pumpWidget(const MaterialApp(home: TeknisiShell()));
+    await tester.pump();
+    await tester.tap(find.byType(Switch));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
+
+    expect(find.text('Pesanan Masuk!'), findsOneWidget);
+    expect(find.text('Foto kondisi AC dari pelanggan'), findsOneWidget);
+    expect(find.byKey(const ValueKey('foto-kondisi-501')), findsOneWidget);
+    // Foto diunduh dengan token lalu tampil.
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+    expect(ServerPalsu.aktif.log, contains('GET /pesanan/${p['id']}/foto/501'));
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('foto-kondisi-501')),
+        matching: find.byType(Image),
+      ),
+      findsOneWidget,
+    );
+
+    layanan.reset();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
   });
 }

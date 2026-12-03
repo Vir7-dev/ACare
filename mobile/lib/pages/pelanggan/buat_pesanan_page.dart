@@ -62,8 +62,8 @@ class _BuatPesananPageState extends State<BuatPesananPage>
   DateTime? _tanggalJadwal;
   TimeOfDay? _jamJadwal;
 
-  /// Foto kondisi AC dari galeri (pratinjau di form).
-  // TODO(backend): kirim foto bersama pesanan (multipart) bila API siap.
+  /// Foto kondisi AC dari galeri (pratinjau di form); diunggah setelah
+  /// pesanan dibuat dan dilihat teknisi di tawaran.
   XFile? _fotoKondisi;
   Uint8List? _bytesFoto;
 
@@ -243,6 +243,7 @@ class _BuatPesananPageState extends State<BuatPesananPage>
       catatan: _catatanPesanan(),
       detailLayanan: _detailLayanan(),
       metodeBayar: '',
+      fotoKondisi: _fotoKondisi,
       biayaAwal: OrderService.hitungBiayaAwal(_layanan, _jumlahUnit),
     );
 

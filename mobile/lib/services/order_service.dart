@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../models/layanan.dart';
 import '../models/pesanan.dart';
@@ -91,6 +93,18 @@ class PesananPelanggan {
   final String? kendaraan;
   final String? teleponTeknisi;
   final String? deskripsiTeknisi;
+
+  /// Foto kondisi AC dari form (draf), diunggah setelah pesanan dibuat.
+  final XFile? fotoKondisi;
+
+  /// Id foto kondisi AC yang sudah tersimpan di server.
+  final List<int> idFotoKondisi;
+
+  /// Posisi teknisi terakhir (hanya dikirim server saat menuju lokasi/tiba).
+  final LatLng? lokasiTeknisi;
+
+  /// Titik alamat pelanggan untuk pesanan ini.
+  final LatLng? lokasiPelanggan;
   final String? rating;
   final int? jumlahUlasan;
   final Duration? estimasiTiba;
@@ -135,6 +149,10 @@ class PesananPelanggan {
     this.kendaraan,
     this.teleponTeknisi,
     this.deskripsiTeknisi,
+    this.fotoKondisi,
+    this.idFotoKondisi = const [],
+    this.lokasiTeknisi,
+    this.lokasiPelanggan,
     this.rating,
     this.jumlahUlasan,
     this.estimasiTiba,
@@ -197,6 +215,12 @@ class PesananPelanggan {
       kendaraan: teknisi?['jenis_kendaraan'] as String?,
       teleponTeknisi: teknisi?['no_telepon'] as String?,
       deskripsiTeknisi: teknisi?['deskripsi'] as String?,
+      idFotoKondisi: [
+        for (final f in (j['foto_kondisi'] as List? ?? const []))
+          if (f is Map && f['id'] is int) f['id'] as int,
+      ],
+      lokasiTeknisi: _titik(teknisi?['lokasi']),
+      lokasiPelanggan: _titik(alamat),
       biayaPerbaikan: [
         for (final r in rincian)
           if (r['jenis'] != 'layanan')
@@ -216,6 +240,13 @@ class PesananPelanggan {
             e.key: DateTime.parse(e.value as String).toLocal(),
       },
     );
+  }
+
+  static LatLng? _titik(Object? j) {
+    if (j is! Map) return null;
+    final lat = (j['latitude'] as num?)?.toDouble();
+    final lng = (j['longitude'] as num?)?.toDouble();
+    return lat == null || lng == null ? null : LatLng(lat, lng);
   }
 
   /// Tagihan untuk halaman detail & pelunasan.
@@ -318,6 +349,10 @@ class PesananPelanggan {
       statusPelunasan: statusPelunasan,
       jumlahPelunasan: jumlahPelunasan,
       waktu: waktu,
+      fotoKondisi: fotoKondisi,
+      idFotoKondisi: idFotoKondisi,
+      lokasiTeknisi: lokasiTeknisi,
+      lokasiPelanggan: lokasiPelanggan,
     );
   }
 }
@@ -438,7 +473,21 @@ class OrderService {
       'catatan': ?draf.catatan,
       'detail_layanan': draf.detailLayanan,
     });
-    return PesananPelanggan.dariJson(res['data'] as Map<String, dynamic>);
+    var dibuat = PesananPelanggan.dariJson(res['data'] as Map<String, dynamic>);
+    final foto = draf.fotoKondisi;
+    if (foto != null && dibuat.id != null) {
+      // Foto bersifat tambahan: gagal unggah tidak membatalkan pesanan.
+      try {
+        final r = await ApiClient.multipart(
+          '/pesanan/${dibuat.id}/foto-kondisi',
+          berkas: {'foto': foto},
+        );
+        dibuat = PesananPelanggan.dariJson(r['data'] as Map<String, dynamic>);
+      } on ApiException catch (e) {
+        debugPrint('Foto kondisi AC gagal diunggah: ${e.pesan}');
+      }
+    }
+    return dibuat;
   }
 
   /// Buat tagihan Xendit untuk pembayaran [idPembayaran] dengan metode

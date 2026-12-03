@@ -239,7 +239,34 @@ void main() {
 
     await tester.tap(find.text('Pesan'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Selamat siang, Bapak/Ibu'), findsOneWidget);
+    expect(find.text('Teknisi ACare'), findsOneWidget);
+    expect(find.textContaining('Belum ada pesan'), findsOneWidget);
+  });
+
+  testWidgets('Tracking: estimasi dari posisi teknisi, lalu sudah tiba', (
+    tester,
+  ) async {
+    final p = await server().buatPesananUji(status: 'menuju_lokasi');
+    await buka(tester, TrackingTeknisiPage(pesanan: p));
+    expect(find.text('Menunggu lokasi teknisi'), findsOneWidget);
+
+    // Teknisi ~2,2 km dari rumah pelanggan (Batu Aji 1.0436, 103.9806).
+    final data = server().pesanan.last;
+    (data['teknisi'] as Map)['lokasi'] = {
+      'latitude': 1.0636,
+      'longitude': 103.9806,
+    };
+    await periksa(tester);
+    expect(find.text('± 5 menit lagi (2.2 km)'), findsOneWidget);
+    expect(find.text('Teknisi sedang menuju lokasi'), findsOneWidget);
+
+    server().majukan(p.id!, 'tiba');
+    await periksa(tester);
+    expect(find.byKey(const Key('estimasi-tiba')), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('estimasi-tiba'))).data,
+      'Teknisi sudah tiba',
+    );
   });
 
   testWidgets('Tracking pindah ke detail saat teknisi mulai pengecekan', (
@@ -260,17 +287,60 @@ void main() {
     expect(find.text('Batalkan Pesanan'), findsNothing);
   });
 
-  testWidgets('Chat bisa mengirim pesan dan dibalas teknisi', (tester) async {
-    await buka(tester, const ChatTeknisiPage(teknisi: teknisiDummy));
+  testWidgets('Chat: kirim pesan ke server, balasan teknisi muncul', (
+    tester,
+  ) async {
+    final p = await server().buatPesananUji(status: 'menuju_lokasi');
+    server().balasanChat = 'Siap, 10 menit lagi sampai.';
+    await buka(
+      tester,
+      ChatTeknisiPage(teknisi: teknisiDummy, idPesanan: p.id!),
+    );
+    expect(find.textContaining('Belum ada pesan'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'Baik Pak, terima kasih.');
     await tester.testTextInput.receiveAction(TextInputAction.send);
     await tester.pumpAndSettle();
-
     expect(find.text('Baik Pak, terima kasih.'), findsOneWidget);
     expect(
-      find.textContaining('Baik, terima kasih atas informasinya'),
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      isEmpty,
+    );
+    expect(server().log, contains('POST /pesanan/${p.id}/pesan'));
+
+    // Pemeriksaan berkala mengambil balasan dari teknisi.
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.text('Siap, 10 menit lagi sampai.'), findsOneWidget);
+
+    // Pesan cepat.
+    await tester.tap(find.text('Saya sudah di rumah.'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saya sudah di rumah.'), findsNWidgets(2));
+  });
+
+  testWidgets('Chat ditutup setelah pesanan selesai, riwayat tetap tampil', (
+    tester,
+  ) async {
+    final p = await server().buatPesananUji(status: 'menuju_lokasi');
+    server().chat[p.id!] = [
+      {
+        'id': 1,
+        'dari': 1,
+        'isi': 'Pagar hitam ya, Pak.',
+        'waktu': DateTime(2026, 11, 26, 14).toIso8601String(),
+      },
+    ];
+    server().majukan(p.id!, 'selesai');
+    await buka(
+      tester,
+      ChatTeknisiPage(teknisi: teknisiDummy, idPesanan: p.id!),
+    );
+    expect(find.text('Pagar hitam ya, Pak.'), findsOneWidget);
+    expect(
+      find.text('Chat ditutup karena pesanan sudah berakhir.'),
       findsOneWidget,
     );
+    expect(find.byType(TextField), findsNothing);
   });
 }

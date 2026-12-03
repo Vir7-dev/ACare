@@ -93,6 +93,11 @@ class PesananResource extends JsonResource
                     ?->copy()->addMinutes(Pesanan::BATAS_PENCARIAN_MENIT)->toIso8601String(),
             ],
             'bisa_dibatalkan' => $this->bisaDibatalkan(),
+            // Foto kondisi AC dari pelanggan; dibuka lewat GET /api/pesanan/{id}/foto/{idFoto}.
+            'foto_kondisi' => $this->relationLoaded('fotoBukti')
+                ? $this->fotoBukti->where('tahap', 'kondisi')
+                    ->map(fn ($f) => ['id' => $f->id_foto])->values()
+                : [],
             'alasan_pembatalan' => $this->alasan_pembatalan,
             'waktu' => [
                 'dibuat' => $this->dibuat_pada?->toIso8601String(),

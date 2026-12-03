@@ -11,6 +11,7 @@ import '../../widgets/peta_lokasi.dart';
 import 'input_biaya_page.dart';
 import 'upload_bukti_page.dart';
 import 'chat_pelanggan_page.dart';
+import '../../widgets/foto_server.dart';
 
 /// Halaman kerja teknisi untuk pesanan yang diterima: menuju lokasi, tiba,
 /// pengecekan (lalu ajukan biaya bila perlu), perbaikan, dan selesai.
@@ -179,6 +180,7 @@ class PengerjaanServisPage extends StatelessWidget {
                                   MaterialPageRoute<void>(
                                     builder: (_) => ChatPelangganPage(
                                       namaPelanggan: p.namaPelanggan,
+                                      idPesanan: p.id,
                                     ),
                                   ),
                                 ),
@@ -233,6 +235,18 @@ class PengerjaanServisPage extends StatelessWidget {
                                   fontSize: 11,
                                 ),
                               ),
+                            ),
+                          ],
+                          if (p.fotoKondisi.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            Text(
+                              'Foto kondisi AC dari pelanggan',
+                              style: _kecil,
+                            ),
+                            const SizedBox(height: 6),
+                            FotoKondisiAc(
+                              idPesanan: p.id,
+                              idFoto: p.fotoKondisi,
                             ),
                           ],
                         ],

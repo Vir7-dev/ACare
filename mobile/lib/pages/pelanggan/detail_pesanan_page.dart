@@ -176,9 +176,11 @@ class _DetailPesananPageState extends State<DetailPesananPage> {
     if (lunas == true && mounted) await _segarkan();
   }
 
-  void _bukaChat() => Navigator.of(
-    context,
-  ).push(MaterialPageRoute(builder: (_) => ChatTeknisiPage(teknisi: _teknisi)));
+  void _bukaChat() => Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => ChatTeknisiPage(teknisi: _teknisi, idPesanan: _p.id!),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {

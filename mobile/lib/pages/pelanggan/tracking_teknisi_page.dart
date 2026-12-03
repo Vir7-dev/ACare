@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -67,6 +68,18 @@ class _TrackingTeknisiPageState extends State<TrackingTeknisiPage> {
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(builder: (_) => DetailPesananPage(pesanan: _p)),
     );
+  }
+
+  /// Perkiraan waktu tiba dari jarak lurus teknisi ke pelanggan, dengan
+  /// kecepatan rata-rata motor di dalam kota.
+  String get _estimasi {
+    if (_p.statusServer == 'tiba') return 'Teknisi sudah tiba';
+    final a = _p.lokasiTeknisi;
+    final b = _p.lokasiPelanggan;
+    if (a == null || b == null) return 'Menunggu lokasi teknisi';
+    final km = const Distance().as(LengthUnit.Meter, a, b) / 1000;
+    final menit = math.max(1, (km / kecepatanKmPerJam * 60).round());
+    return '± $menit menit lagi (${km.toStringAsFixed(1)} km)';
   }
 
   @override
@@ -153,7 +166,8 @@ class _TrackingTeknisiPageState extends State<TrackingTeknisiPage> {
                                   ),
                                 ),
                                 Text(
-                                  '20 Menit lagi',
+                                  _estimasi,
+                                  key: const Key('estimasi-tiba'),
                                   style: GoogleFonts.plusJakartaSans(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
@@ -172,7 +186,16 @@ class _TrackingTeknisiPageState extends State<TrackingTeknisiPage> {
           ),
 
           // Peta OpenStreetMap
-          const Expanded(child: _PetaTeknisi()),
+          Expanded(
+            child: _PetaTeknisi(
+              // Peta dibangun ulang saat posisi teknisi pertama kali
+              // diketahui, supaya kamera memuat teknisi dan pelanggan.
+              key: ValueKey(_p.lokasiTeknisi != null),
+              teknisi: _p.lokasiTeknisi,
+              pelanggan: _p.lokasiPelanggan,
+              sudahTiba: _p.statusServer == 'tiba',
+            ),
+          ),
 
           // Kartu teknisi
           SafeArea(
@@ -189,7 +212,8 @@ class _TrackingTeknisiPageState extends State<TrackingTeknisiPage> {
                 teknisi: teknisi,
                 onPesan: () => Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => ChatTeknisiPage(teknisi: teknisi),
+                    builder: (_) =>
+                        ChatTeknisiPage(teknisi: teknisi, idPesanan: _p.id!),
                   ),
                 ),
                 onTelepon: () => teleponKe(context, teknisi.telepon),
@@ -202,27 +226,44 @@ class _TrackingTeknisiPageState extends State<TrackingTeknisiPage> {
   }
 }
 
-/// Peta OpenStreetMap: posisi teknisi menuju lokasi pelanggan.
-class _PetaTeknisi extends StatelessWidget {
-  const _PetaTeknisi();
+/// Kecepatan rata-rata teknisi (motor) di dalam kota untuk estimasi tiba.
+const kecepatanKmPerJam = 25.0;
 
-  // Data dummy, nanti diganti posisi realtime dari API
-  static const _lokasiPelanggan = LatLng(1.0436, 103.9806); // Batu Aji, Batam
-  static const _lokasiTeknisi = LatLng(1.0505, 103.9722);
-  static const _rute = [
-    LatLng(1.0505, 103.9722),
-    LatLng(1.0490, 103.9745),
-    LatLng(1.0470, 103.9760),
-    LatLng(1.0455, 103.9790),
-    LatLng(1.0436, 103.9806),
-  ];
+/// Peta OpenStreetMap: posisi teknisi (dari server, diperbarui tiap
+/// pemeriksaan) dan alamat pelanggan.
+class _PetaTeknisi extends StatelessWidget {
+  final LatLng? teknisi;
+  final LatLng? pelanggan;
+  final bool sudahTiba;
+
+  const _PetaTeknisi({
+    super.key,
+    required this.teknisi,
+    required this.pelanggan,
+    required this.sudahTiba,
+  });
+
+  /// Batam Centre, bila alamat pelanggan tidak punya titik.
+  static const _cadangan = LatLng(1.1283, 104.0530);
 
   @override
   Widget build(BuildContext context) {
+    final tujuan = pelanggan ?? _cadangan;
+    final posisi = teknisi;
+    final kamera = posisi == null
+        ? MapOptions(initialCenter: tujuan, initialZoom: 15)
+        : MapOptions(
+            initialCameraFit: CameraFit.bounds(
+              bounds: LatLngBounds.fromPoints([posisi, tujuan]),
+              padding: const EdgeInsets.fromLTRB(60, 100, 60, 60),
+              maxZoom: 16,
+            ),
+          );
     return FlutterMap(
       options: MapOptions(
-        initialCenter: const LatLng(1.0470, 103.9764),
-        initialZoom: 15,
+        initialCenter: kamera.initialCenter,
+        initialZoom: kamera.initialZoom,
+        initialCameraFit: kamera.initialCameraFit,
         interactionOptions: const InteractionOptions(
           flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
         ),
@@ -232,15 +273,21 @@ class _PetaTeknisi extends StatelessWidget {
           urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
           userAgentPackageName: 'id.acare.mobile',
         ),
-        PolylineLayer(
-          polylines: [
-            Polyline(points: _rute, strokeWidth: 4, color: AppColors.biru),
-          ],
-        ),
+        if (posisi != null && !sudahTiba)
+          PolylineLayer(
+            polylines: [
+              Polyline(
+                points: [posisi, tujuan],
+                strokeWidth: 4,
+                color: AppColors.biru,
+                pattern: StrokePattern.dashed(segments: const [10, 8]),
+              ),
+            ],
+          ),
         MarkerLayer(
           markers: [
             Marker(
-              point: _lokasiPelanggan,
+              point: tujuan,
               width: 40,
               height: 40,
               child: const Icon(
@@ -249,46 +296,49 @@ class _PetaTeknisi extends StatelessWidget {
                 color: AppColors.merah,
               ),
             ),
-            Marker(
-              point: _lokasiTeknisi,
-              width: 190,
-              height: 80,
-              child: Column(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(8),
-                      boxShadow: const [
-                        BoxShadow(color: Color(0x22000000), blurRadius: 6),
-                      ],
-                    ),
-                    child: Text(
-                      'Teknisi sedang menuju lokasi',
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
+            if (posisi != null)
+              Marker(
+                point: posisi,
+                width: 190,
+                height: 80,
+                child: Column(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(8),
+                        boxShadow: const [
+                          BoxShadow(color: Color(0x22000000), blurRadius: 6),
+                        ],
+                      ),
+                      child: Text(
+                        sudahTiba
+                            ? 'Teknisi sudah tiba'
+                            : 'Teknisi sedang menuju lokasi',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  const CircleAvatar(
-                    radius: 14,
-                    backgroundColor: AppColors.hijau,
-                    child: Icon(
-                      Icons.two_wheeler,
-                      size: 16,
-                      color: Colors.white,
+                    const SizedBox(height: 4),
+                    const CircleAvatar(
+                      radius: 14,
+                      backgroundColor: AppColors.hijau,
+                      child: Icon(
+                        Icons.two_wheeler,
+                        size: 16,
+                        color: Colors.white,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
           ],
         ),
         RichAttributionWidget(

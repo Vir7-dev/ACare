@@ -611,6 +611,27 @@ class ServerPalsu {
   /// Jeda setiap respons, untuk menguji tampilan saat menunggu server.
   Duration jeda = Duration.zero;
 
+  /// Pesan chat per id pesanan.
+  final Map<int, List<Map<String, dynamic>>> chat = {};
+  int _idChat = 0;
+
+  /// Lawan bicara membalas otomatis setiap pesan (null = tidak membalas).
+  String? balasanChat;
+
+  static const _statusChat = {
+    'menuju_lokasi',
+    'tiba',
+    'pengecekan_awal',
+    'menunggu_persetujuan_biaya',
+    'dikerjakan',
+    'menunggu_pembayaran',
+  };
+
+  /// Gambar PNG 1x1 untuk foto dari server palsu.
+  static final pngContoh = base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  );
+
   /// token -> id akun.
   final Map<String, int> token = {};
 
@@ -977,6 +998,100 @@ class ServerPalsu {
     }
 
     final rute = '${r.method} $path';
+
+    // Chat pelanggan <-> teknisi per pesanan.
+    final cocokChat = RegExp(r'^(GET|POST) /pesanan/(\d+)/pesan$')
+        .firstMatch(rute);
+    if (cocokChat != null) {
+      final p = pesanan
+          .where(
+            (x) =>
+                x['id'] == int.parse(cocokChat.group(2)!) &&
+                (x['id_pelanggan'] == saya['id'] ||
+                    x['id_teknisi'] == saya['id']),
+          )
+          .firstOrNull;
+      if (p == null) return _json(404, {'message': 'Data tidak ditemukan.'});
+      final daftar = chat.putIfAbsent(p['id'] as int, () => []);
+      final bisaKirim = _statusChat.contains(p['status']);
+      Map<String, dynamic> keJson(Map<String, dynamic> m) => {
+        'id': m['id'],
+        'isi': m['isi'],
+        'dari_saya': m['dari'] == saya['id'],
+        'dibaca': false,
+        'dibuat_pada': m['waktu'],
+      };
+      if (cocokChat.group(1) == 'GET') {
+        final setelah =
+            int.tryParse(r.url.queryParameters['setelah'] ?? '') ?? 0;
+        return _json(200, {
+          'data': [
+            for (final m in daftar)
+              if ((m['id'] as int) > setelah) keJson(m),
+          ],
+          'bisa_kirim': bisaKirim,
+        });
+      }
+      final teks = '${isi['isi'] ?? ''}'.trim();
+      if (teks.isEmpty) return _galat({'isi': 'Pesan tidak boleh kosong.'});
+      if (!bisaKirim) {
+        return _json(409, {
+          'message': 'Chat hanya bisa dipakai selama pesanan berjalan.',
+          'kode': 'chat_ditutup',
+        });
+      }
+      Map<String, dynamic> pesanBaru(Object? dari, String teks) => {
+        'id': ++_idChat,
+        'dari': dari,
+        'isi': teks,
+        'waktu': DateTime(2026, 11, 26, 14, 30).toIso8601String(),
+      };
+      final m = pesanBaru(saya['id'], teks);
+      daftar.add(m);
+      final balasan = balasanChat;
+      if (balasan != null) daftar.add(pesanBaru('lawan', balasan));
+      return _json(201, {'data': keJson(m)});
+    }
+
+    // Foto kondisi AC: diunggah pelanggan, dibuka pelanggan atau teknisi.
+    final cocokFoto = RegExp(
+      r'^(GET|POST) /pesanan/(\d+)/(?:foto-kondisi|foto/(\d+))$',
+    ).firstMatch(rute);
+    if (cocokFoto != null) {
+      final p = pesanan
+          .where((x) => x['id'] == int.parse(cocokFoto.group(2)!))
+          .firstOrNull;
+      if (p == null) return _json(404, {'message': 'Data tidak ditemukan.'});
+      final daftar = (p['foto'] ??= <Map<String, dynamic>>[]) as List;
+      if (cocokFoto.group(1) == 'GET') {
+        final id = int.parse(cocokFoto.group(3)!);
+        if (!daftar.any((f) => f['id'] == id)) {
+          return _json(404, {'message': 'Data tidak ditemukan.'});
+        }
+        return http.Response.bytes(
+          pngContoh,
+          200,
+          headers: {'content-type': 'image/png'},
+        );
+      }
+      if (p['id_pelanggan'] != saya['id']) {
+        return _json(404, {'message': 'Data tidak ditemukan.'});
+      }
+      final kondisi = daftar.where((f) => f['tahap'] == 'kondisi').length;
+      if (kondisi >= 3) {
+        return _json(422, {
+          'message': 'Maksimal 3 foto kondisi AC.',
+          'kode': 'foto_kondisi_penuh',
+        });
+      }
+      daftar.add({'id': 500 + daftar.length, 'tahap': 'kondisi'});
+      p['foto_kondisi'] = [
+        for (final f in daftar)
+          if (f['tahap'] == 'kondisi') {'id': f['id']},
+      ];
+      return _json(200, {'data': p});
+    }
+
     if (path.startsWith('/teknisi/')) {
       return _ruteTeknisi(rute, isi) ??
           _json(404, {'message': 'Tidak ditemukan.'});

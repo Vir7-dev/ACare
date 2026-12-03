@@ -9,6 +9,7 @@ import '../../theme/app_colors.dart';
 import '../../widgets/peta_lokasi.dart';
 import 'pengerjaan_servis_page.dart';
 import '../../widgets/indikator_tombol.dart';
+import '../../widgets/foto_server.dart';
 
 /// Beranda teknisi: status ketersediaan, ringkasan hari ini, peta, dan
 /// kartu tawaran pesanan masuk (UC-19, UC-20).
@@ -556,6 +557,12 @@ class _KartuTawaranState extends State<KartuTawaran> {
                 ),
               ),
             ),
+          ],
+          if (t.fotoKondisi.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text('Foto kondisi AC dari pelanggan', style: kecil),
+            const SizedBox(height: 4),
+            FotoKondisiAc(idPesanan: t.id, idFoto: t.fotoKondisi),
           ],
           const SizedBox(height: 12),
           Row(

@@ -433,7 +433,10 @@ class _BerandaPageState extends State<BerandaPage> {
                         ? TrackingTeknisiPage(pesanan: aktif)
                         : DetailPesananPage(pesanan: aktif),
                   ),
-                  onChat: () => _buka(context, ChatTeknisiPage(teknisi: t)),
+                  onChat: () => _buka(
+                    context,
+                    ChatTeknisiPage(teknisi: t, idPesanan: aktif.id!),
+                  ),
                   onLacakPeta: () =>
                       _buka(context, TrackingTeknisiPage(pesanan: aktif)),
                 );

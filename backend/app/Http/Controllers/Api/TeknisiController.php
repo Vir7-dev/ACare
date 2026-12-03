@@ -266,11 +266,22 @@ class TeknisiController extends Controller
         return (int) $pesanan->id_pelanggan === (int) $id || (int) $pesanan->id_teknisi === (int) $id;
     }
 
+    /** Teknisi yang sedang ditawari boleh melihat foto kondisi AC saja. */
+    public static function bolehLihatFotoKondisi(Request $request, Pesanan $pesanan): bool
+    {
+        return (int) $pesanan->id_teknisi_ditawari === (int) $request->user()->id_pengguna
+            && $pesanan->status_pesanan === Pesanan::MENCARI_TEKNISI;
+    }
+
     public function foto(Request $request, int $id, int $idFoto)
     {
         $pesanan = Pesanan::query()->findOrFail($id);
-        abort_unless(self::bolehLihatFoto($request, $pesanan), 404);
         $foto = $pesanan->fotoBukti()->whereKey($idFoto)->firstOrFail();
+        abort_unless(
+            self::bolehLihatFoto($request, $pesanan)
+                || ($foto->tahap === 'kondisi' && self::bolehLihatFotoKondisi($request, $pesanan)),
+            404,
+        );
 
         return Storage::disk(FotoBuktiPengerjaan::DISK)->response($foto->path_foto);
     }
