@@ -103,6 +103,11 @@ API dan panel Admin untuk aplikasi pemesanan servis AC ACare.
   matikan dengan `RUTE_AKTIF=false`. Hasil disimpan di cache 120 detik per
   pasangan titik (dibulatkan ±11 m). Test mematikannya di `phpunit.xml` dan
   memakai `Http::fake`.
+- Email: `App\Mail\NotifikasiAcareMail` (template `emails/notifikasi`).
+  Cek konfigurasi `MAIL_*` dengan `php artisan mail:tes {email}`; lokal
+  tanpa server SMTP pakai `MAIL_MAILER=log` (email masuk ke
+  `storage/logs/laravel.log`) atau Mailpit di port 1025. Test memakai
+  `MAIL_MAILER=array`.
 - Batas waktu diperiksa setiap permintaan API dan oleh `pesanan:proses`
   (scheduler tiap menit). Lokal: `php artisan schedule:work`.
 
