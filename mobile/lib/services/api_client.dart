@@ -7,7 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
 /// Alamat API Laravel. Atur saat menjalankan aplikasi, misalnya:
-/// `flutter run --dart-define=API_URL=http://192.168.1.10:8000/api`
+/// `flutter run --dart-define=API_URL=http://127.0.0.1:8000/api`
 ///
 /// Bawaan `10.0.2.2` adalah alamat komputer (localhost) dilihat dari
 /// emulator Android.
