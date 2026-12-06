@@ -50,6 +50,7 @@ class PekerjaanTeknisiResource extends JsonResource
             'jenis_ac' => $this->jenis_ac,
             'pk' => $this->pk === null ? null : (float) $this->pk,
             'merek' => $this->merek,
+            'unit' => $this->daftarUnit(),
             'biaya_awal' => (int) ($layanan?->subtotal ?? 0),
             'detail_layanan' => $this->detail_layanan ?? (object) [],
             'catatan' => $this->catatan_pelanggan,

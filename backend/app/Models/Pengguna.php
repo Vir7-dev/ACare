@@ -98,4 +98,15 @@ class Pengguna extends Authenticatable
     {
         return $this->status_akun === 'aktif';
     }
+
+    /**
+     * Kolom profil yang tidak bisa diubah sendiri: email (identitas login)
+     * dan, untuk teknisi, nama sesuai dokumen verifikasi.
+     *
+     * @return list<string>
+     */
+    public function kolomTerkunci(): array
+    {
+        return $this->role === self::ROLE_TEKNISI ? ['email', 'nama'] : ['email'];
+    }
 }

@@ -74,15 +74,31 @@ class ProfilApiTest extends TestCase
             ->assertJsonPath('data.email', 'dina@contoh.id');
     }
 
-    public function test_email_milik_akun_lain_ditolak_tapi_email_sendiri_boleh(): void
+    public function test_email_terkunci_tapi_email_sama_tetap_diterima(): void
     {
-        $this->teknisi();
+        $this->withToken($this->token)->getJson('/api/saya')
+            ->assertJsonPath('data.terkunci', ['email']);
 
-        $this->withToken($this->token)->putJson('/api/saya', ['email' => 'rizky@contoh.id'])
+        $this->withToken($this->token)->putJson('/api/saya', ['email' => 'baru@contoh.id'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['email' => 'Email sudah terdaftar.']);
+            ->assertJsonValidationErrors(['email' => 'Email tidak bisa diubah. Hubungi Admin bila perlu.']);
+        $this->assertSame('dina@contoh.id', $this->pengguna->refresh()->email);
 
-        $this->withToken($this->token)->putJson('/api/saya', ['email' => 'dina@contoh.id'])->assertOk();
+        $this->withToken($this->token)->putJson('/api/saya', ['email' => 'DINA@contoh.id', 'nama' => 'Dina S.'])
+            ->assertOk()->assertJsonPath('data.nama', 'Dina S.');
+    }
+
+    public function test_nama_teknisi_terkunci(): void
+    {
+        $token = $this->teknisi();
+
+        $this->withToken($token)->getJson('/api/saya')
+            ->assertJsonPath('data.terkunci', ['email', 'nama']);
+        $this->withToken($token)->putJson('/api/saya', ['nama' => 'Nama Lain'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['nama']);
+        $this->withToken($token)->putJson('/api/saya', ['nama' => 'Rizky Pratama', 'jenis_kendaraan' => 'Vario'])
+            ->assertOk();
     }
 
     public function test_teknisi_bisa_ubah_kendaraan_dan_tentang_saya(): void
@@ -102,20 +118,30 @@ class ProfilApiTest extends TestCase
             ->assertJsonValidationErrors(['deskripsi' => 'Tentang saya maksimal 300 karakter.']);
     }
 
-    public function test_teknisi_bisa_ubah_rekening_pencairan(): void
+    public function test_ganti_rekening_wajib_kata_sandi(): void
     {
         $token = $this->teknisi();
+        $baru = ['nama_bank' => 'Mandiri', 'no_rekening' => '123-456 7890', 'atas_nama' => 'Andi Saputra'];
 
-        $this->withToken($token)->putJson('/api/saya', [
-            'nama_bank' => 'Mandiri',
-            'no_rekening' => '123-456 7890',
-            'atas_nama' => 'Andi Saputra',
-        ])->assertOk()
+        $this->withToken($token)->putJson('/api/saya', $baru)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['kata_sandi' => 'Masukkan kata sandi untuk mengganti rekening.']);
+        $this->withToken($token)->putJson('/api/saya', [...$baru, 'kata_sandi' => 'salah123'])
+            ->assertJsonValidationErrors(['kata_sandi' => 'Kata sandi tidak sesuai.']);
+
+        $this->withToken($token)->putJson('/api/saya', [...$baru, 'kata_sandi' => 'rahasia123'])
+            ->assertOk()
             ->assertJsonPath('data.teknisi.nama_bank', 'Mandiri')
             ->assertJsonPath('data.teknisi.no_rekening', '1234567890')
             ->assertJsonPath('data.teknisi.atas_nama', 'Andi Saputra');
 
-        $this->withToken($token)->putJson('/api/saya', ['no_rekening' => '12', 'atas_nama' => ''])
+        // Rekening tidak berubah (dikirim ulang bersama data lain): tanpa kata sandi.
+        $this->withToken($token)->putJson('/api/saya', [
+            'nama_bank' => 'Mandiri', 'no_rekening' => '1234567890', 'atas_nama' => 'Andi Saputra',
+            'deskripsi' => 'Halo',
+        ])->assertOk();
+
+        $this->withToken($token)->putJson('/api/saya', ['no_rekening' => '12', 'atas_nama' => '', 'kata_sandi' => 'rahasia123'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['no_rekening', 'atas_nama']);
     }

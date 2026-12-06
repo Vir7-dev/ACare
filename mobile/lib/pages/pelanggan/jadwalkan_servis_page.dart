@@ -8,6 +8,7 @@ import '../../services/api_client.dart';
 import '../../services/layanan_service.dart';
 import '../../services/order_service.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/editor_unit_ac.dart';
 import '../../widgets/indikator_tombol.dart';
 import 'kelola_alamat_page.dart';
 
@@ -39,17 +40,16 @@ class _JadwalkanServisPageState extends State<JadwalkanServisPage> {
   static const _jamBuka = 8;
   static const _jamTutup = 20;
 
-  final _merek = TextEditingController();
   final _catatan = TextEditingController();
 
   late Layanan? _layanan = daftarLayanan
       .where((l) => l.nama == widget.asal.namaLayanan)
       .firstOrNull;
-  late int _jumlahUnit = widget.asal.jumlahUnit.clamp(1, 5);
-  late JenisAc _jenisAc =
-      JenisAc.values.where((j) => j.name == widget.asal.jenisAc).firstOrNull ??
-      JenisAc.split;
-  late double _pk = widget.asal.pk;
+
+  /// Unit AC diisi dari pesanan lama, bisa diubah/ditambah.
+  late final List<DrafUnitAc> _unit = [
+    for (final u in widget.asal.daftarUnit.take(maksUnitAc)) DrafUnitAc.dari(u),
+  ];
   String? _freon;
   JenisBongkarPasang _bongkarPasang = JenisBongkarPasang.pasangBaru;
 
@@ -66,13 +66,14 @@ class _JadwalkanServisPageState extends State<JadwalkanServisPage> {
   @override
   void initState() {
     super.initState();
-    _merek.text = widget.asal.merek ?? '';
     _muat();
   }
 
   @override
   void dispose() {
-    _merek.dispose();
+    for (final u in _unit) {
+      u.dispose();
+    }
     _catatan.dispose();
     super.dispose();
   }
@@ -130,6 +131,7 @@ class _JadwalkanServisPageState extends State<JadwalkanServisPage> {
 
   List<String> get _kurang => [
     if (_layanan == null) 'layanan',
+    ...EditorUnitAc.kurang(_unit),
     if (_perluFreon && _freon == null) 'jenis freon',
     if (_alamat == null) 'alamat',
     if (_tanggal == null) 'tanggal',
@@ -145,10 +147,7 @@ class _JadwalkanServisPageState extends State<JadwalkanServisPage> {
       await OrderService.instance.ajukanJadwal(
         idPesananAsal: widget.asal.id!,
         layanan: _layanan!,
-        jumlahUnit: _jumlahUnit,
-        jenisAc: _jenisAc.name,
-        pk: _pk,
-        merek: _merek.text,
+        unit: [for (final u in _unit) u.keUnit()],
         idLokasi: _alamat!.id,
         waktu: waktu,
         catatan: _catatan.text,
@@ -246,35 +245,7 @@ class _JadwalkanServisPageState extends State<JadwalkanServisPage> {
           ],
           const SizedBox(height: 20),
           _judul('Data AC'),
-          _stepperUnit(),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final j in JenisAc.values)
-                _chip(
-                  label: j.label,
-                  dipilih: _jenisAc == j,
-                  onTap: () => setState(() => _jenisAc = j),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final pk in const [0.5, 1.0, 1.5, 2.0])
-                _chip(
-                  label: '${pk == pk.roundToDouble() ? pk.toInt() : pk} PK',
-                  dipilih: _pk == pk,
-                  onTap: () => setState(() => _pk = pk),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          _isian(_merek, 'Merek AC (opsional)', Icons.business_outlined),
+          EditorUnitAc(unit: _unit, onBerubah: () => setState(() {})),
           const SizedBox(height: 20),
           _judul('Lokasi'),
           _kartuAlamat(),
@@ -514,36 +485,6 @@ class _JadwalkanServisPageState extends State<JadwalkanServisPage> {
         ),
       ],
     ),
-  );
-
-  Widget _stepperUnit() => Row(
-    children: [
-      Text('Jumlah unit', style: GoogleFonts.plusJakartaSans(fontSize: 12)),
-      const Spacer(),
-      IconButton(
-        tooltip: 'Kurangi unit',
-        onPressed: _jumlahUnit > 1 ? () => setState(() => _jumlahUnit--) : null,
-        icon: const Icon(Icons.remove_circle_outline),
-        color: AppColors.biru,
-      ),
-      SizedBox(
-        width: 32,
-        child: Text(
-          '$_jumlahUnit',
-          textAlign: TextAlign.center,
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-      IconButton(
-        tooltip: 'Tambah unit',
-        onPressed: _jumlahUnit < 5 ? () => setState(() => _jumlahUnit++) : null,
-        icon: const Icon(Icons.add_circle_outline),
-        color: AppColors.biru,
-      ),
-    ],
   );
 
   Widget _judul(String teks) => Padding(

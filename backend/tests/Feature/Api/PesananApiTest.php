@@ -209,4 +209,47 @@ class PesananApiTest extends TestCase
             ->assertUnauthorized()
             ->assertJson(['message' => 'Sesi kamu sudah berakhir. Silakan masuk lagi.']);
     }
+
+    public function test_unit_ac_berbeda_disimpan_per_unit(): void
+    {
+        $unit = [
+            ['jenis_ac' => 'split', 'pk' => 1, 'merek' => 'Daikin'],
+            ['jenis_ac' => 'cassette', 'pk' => 2, 'merek' => ' '],
+            ['jenis_ac' => 'window', 'pk' => 0.5],
+        ];
+        $data = $this->data(['unit' => $unit]);
+        unset($data['jumlah_unit'], $data['jenis_ac'], $data['pk'], $data['merek']);
+
+        $res = $this->withToken($this->token)->postJson('/api/pesanan', $data)->assertCreated()
+            ->assertJsonPath('data.jumlah_unit', 3)
+            ->assertJsonPath('data.unit.1.jenis_ac', 'cassette')
+            ->assertJsonPath('data.unit.1.pk', 2)
+            ->assertJsonPath('data.unit.1.merek', null)
+            ->assertJsonPath('data.unit.2.merek', null)
+            // Kolom lama berisi unit pertama.
+            ->assertJsonPath('data.jenis_ac', 'split');
+
+        $harga = Layanan::find($this->idLayanan('Service AC'))->harga;
+        $this->assertEquals($harga * 3, Pesanan::find($res->json('data.id'))->total_biaya);
+    }
+
+    public function test_format_lama_jadi_daftar_unit_yang_sama(): void
+    {
+        $this->buat()->assertCreated()
+            ->assertJsonCount(2, 'data.unit')
+            ->assertJsonPath('data.unit.1.jenis_ac', 'split')
+            ->assertJsonPath('data.unit.1.merek', 'Daikin');
+    }
+
+    public function test_unit_ac_maksimal_lima_dan_tiap_unit_divalidasi(): void
+    {
+        $data = $this->data(['unit' => array_fill(0, 6, ['jenis_ac' => 'split', 'pk' => 1])]);
+        unset($data['jumlah_unit'], $data['jenis_ac'], $data['pk']);
+        $this->withToken($this->token)->postJson('/api/pesanan', $data)
+            ->assertStatus(422)->assertJsonValidationErrors(['unit']);
+
+        $data['unit'] = [['jenis_ac' => 'kulkas', 'pk' => 3]];
+        $this->withToken($this->token)->postJson('/api/pesanan', $data)
+            ->assertStatus(422)->assertJsonValidationErrors(['unit.0.jenis_ac', 'unit.0.pk']);
+    }
 }

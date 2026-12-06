@@ -108,6 +108,7 @@ class PesananController extends Controller
             }
             $hasil = app(JadwalServis::class)->ajukan($pengguna, $asal, $layanan, [
                 ...$request->validated(),
+                'unit_ac' => $request->unitAc(),
                 'detail_layanan' => $request->detailLayanan(),
             ]);
             if (is_array($hasil)) {
@@ -127,7 +128,8 @@ class PesananController extends Controller
         }
 
         // Pesan sekarang tidak boleh bertabrakan dengan jadwal servis pelanggan.
-        $rentang = Pesanan::rentangSekarang(JadwalServis::durasiKerja($layanan, $request->integer('jumlah_unit')));
+        $unit = $request->unitAc();
+        $rentang = Pesanan::rentangSekarang(JadwalServis::durasiKerja($layanan, count($unit)));
         if ($bentrok = app(JadwalServis::class)->bentrokPelanggan($pengguna->id_pengguna, $rentang)) {
             return response()->json([
                 'message' => 'Kamu punya jadwal servis '.JadwalServis::teksWaktu($bentrok->jadwal_service)
@@ -137,16 +139,18 @@ class PesananController extends Controller
             ], 409);
         }
 
-        $pesanan = DB::transaction(function () use ($request, $pengguna, $layanan) {
+        $pesanan = DB::transaction(function () use ($request, $pengguna, $layanan, $unit) {
             $pesanan = Pesanan::create([
                 'id_pelanggan' => $pengguna->id_pengguna,
                 'id_lokasi' => $request->validated('id_lokasi'),
                 'detail_lokasi' => $request->validated('detail_lokasi'),
                 // Pesanan pertama selalu "pesan sekarang".
                 'jadwal_service' => now(),
-                'jenis_ac' => $request->validated('jenis_ac'),
-                'pk' => $request->validated('pk'),
-                'merek' => $request->validated('merek'),
+                // Unit pertama juga disimpan di kolom lama (Admin, data lama).
+                'jenis_ac' => $unit[0]['jenis_ac'],
+                'pk' => $unit[0]['pk'],
+                'merek' => $unit[0]['merek'],
+                'unit_ac' => $unit,
                 'detail_layanan' => $request->detailLayanan() ?: null,
                 'catatan_pelanggan' => $request->validated('catatan'),
             ]);
@@ -155,7 +159,7 @@ class PesananController extends Controller
                 'id_layanan' => $layanan->id_layanan,
                 'jenis_item' => DetailPesanan::JENIS_LAYANAN,
                 'nama_item' => $layanan->nama_layanan,
-                'jumlah' => $request->integer('jumlah_unit'),
+                'jumlah' => count($unit),
                 'harga' => $layanan->harga,
             ]);
 

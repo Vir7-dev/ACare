@@ -1,3 +1,5 @@
+import 'unit_ac.dart';
+
 enum StatusPesanan { selesai, dibatalkan }
 
 /// Pesanan yang sudah selesai atau dibatalkan (halaman Riwayat).
@@ -27,6 +29,17 @@ class Pesanan {
   final String? merek;
   final int jumlahUnit;
 
+  /// Daftar unit AC (kosong untuk data lama/contoh).
+  final List<UnitAc> unit;
+
+  /// Unit AC lengkap; data lama dibentuk dari kolom tunggal.
+  List<UnitAc> get daftarUnit => unit.isNotEmpty
+      ? unit
+      : List.filled(
+          jumlahUnit,
+          UnitAc(jenis: JenisAc.dariNama(jenisAc), pk: pk, merek: merek),
+        );
+
   /// Teknisi pesanan ini bisa dijadwalkan lagi (pesanan selesai).
   bool get bisaDijadwalkan =>
       id != null && status == StatusPesanan.selesai && namaTeknisi != '-';
@@ -48,6 +61,7 @@ class Pesanan {
     this.pk = 1,
     this.merek,
     this.jumlahUnit = 1,
+    this.unit = const [],
   });
 
   /// Dari `PesananResource` (status `selesai` atau `dibatalkan`).
@@ -67,17 +81,22 @@ class Pesanan {
     final unit = (j['jumlah_unit'] as num?)?.toInt() ?? 1;
     final pk = (j['pk'] as num?)?.toDouble();
     final merek = (j['merek'] as String?)?.trim();
+    final daftar = UnitAc.daftarDariJson(j['unit']);
+    final beragam = daftar.length > 1 && daftar.any((u) => u != daftar.first);
     return Pesanan(
       id: j['id'] as int?,
       kode: '#${j['kode']}',
       tanggal: tanggal,
       namaLayanan:
           (j['layanan'] as Map<String, dynamic>?)?['nama'] as String? ?? '-',
-      detailUnit: [
-        '$unit Unit AC',
-        if (merek != null && merek.isNotEmpty) merek,
-        if (pk != null) '${pk == pk.roundToDouble() ? pk.toInt() : pk} PK',
-      ].join(' '),
+      detailUnit: beragam
+          ? ringkasUnitAc(daftar)
+          : [
+              '$unit Unit AC',
+              if (merek != null && merek.isNotEmpty) merek,
+              if (pk != null)
+                '${pk == pk.roundToDouble() ? pk.toInt() : pk} PK',
+            ].join(' '),
       namaTeknisi:
           (j['teknisi'] as Map<String, dynamic>?)?['nama'] as String? ?? '-',
       totalBiaya: batal
@@ -97,6 +116,7 @@ class Pesanan {
       pk: pk ?? 1,
       merek: merek,
       jumlahUnit: unit,
+      unit: daftar,
     );
   }
 }

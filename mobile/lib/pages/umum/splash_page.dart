@@ -5,9 +5,11 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../widgets/ilustrasi_teknisi.dart';
 import '../../services/auth_service.dart';
+import '../../services/sesi_pengguna.dart';
 import '../role_select_page.dart';
 import '../teknisi/teknisi_shell.dart';
 import 'main_shell.dart';
+import 'onboarding_page.dart';
 
 class SplashPage extends StatefulWidget {
   const SplashPage({super.key});
@@ -39,6 +41,9 @@ class _SplashPageState extends State<SplashPage> {
   Future<void> _keMasuk() async {
     final sudahMasuk = await AuthService.isLoggedIn();
     final role = sudahMasuk ? await AuthService.getSavedRole() : null;
+    // Panduan awal hanya sekali, sebelum memilih peran.
+    final perluPanduan =
+        role == null && !await SesiPengguna.onboardingSelesai();
     if (!mounted || _berpindah) return;
     _berpindah = true;
     Navigator.of(context).pushReplacement(
@@ -47,7 +52,8 @@ class _SplashPageState extends State<SplashPage> {
         pageBuilder: (_, _, _) => switch (role) {
           UserRole.pelanggan => const MainShell(),
           UserRole.teknisi => const TeknisiShell(),
-          // Belum punya sesi valid: pengguna memilih peran dulu.
+          // Belum punya sesi valid: panduan awal (sekali), lalu pilih peran.
+          null when perluPanduan => const OnboardingPage(),
           null => const RoleSelectPage(),
         },
         transitionsBuilder: (_, anim, _, child) =>

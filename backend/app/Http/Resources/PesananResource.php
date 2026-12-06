@@ -49,6 +49,7 @@ class PesananResource extends JsonResource
             'jenis_ac' => $this->jenis_ac,
             'pk' => $this->pk === null ? null : (float) $this->pk,
             'merek' => $this->merek,
+            'unit' => $this->daftarUnit(),
             'alamat' => new LokasiResource($this->lokasi),
             'detail_lokasi' => $this->detail_lokasi,
             'jadwal_service' => $this->jadwal_service?->toIso8601String(),

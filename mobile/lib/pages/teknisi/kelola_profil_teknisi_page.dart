@@ -11,9 +11,9 @@ import '../../services/sesi_pengguna.dart';
 import '../../services/teknisi_service.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/profil_bersama.dart';
-import '../pelanggan/pengaduan_page.dart';
 import '../role_select_page.dart';
 import '../umum/notifikasi_page.dart';
+import '../umum/pusat_bantuan_page.dart';
 import '../umum/ubah_kata_sandi_page.dart';
 
 /// Profil teknisi. Tampilan & cara edit sama dengan profil pelanggan
@@ -117,22 +117,41 @@ class _KelolaProfilTeknisiPageState extends State<KelolaProfilTeknisiPage> {
     setState(() => _modeEdit = false);
   }
 
+  /// Rekening pencairan diubah dibanding data akun.
+  bool get _rekeningBerubah {
+    final t = AuthService.akun.value?.teknisi;
+    return _bank.text.trim() != (t?.namaBank ?? '') ||
+        _rekening.text.replaceAll(RegExp(r'\D'), '') != (t?.noRekening ?? '') ||
+        _atasNama.text.trim() != (t?.atasNama ?? '');
+  }
+
+  /// Minta kata sandi untuk mengganti rekening; `null` bila dibatalkan.
+  Future<String?> _mintaKataSandi() => showDialog<String>(
+    context: context,
+    builder: (_) => const _DialogKataSandiRekening(),
+  );
+
   Future<void> _simpan() async {
     if (_menyimpan) return;
     _galatServer = {};
     if (!_formKey.currentState!.validate()) return;
+    String? kataSandi;
+    if (_rekeningBerubah) {
+      kataSandi = await _mintaKataSandi();
+      if (kataSandi == null || !mounted) return;
+    }
     setState(() => _menyimpan = true);
     try {
+      // Nama & email terkunci: tidak dikirim.
       await AuthService.ubahProfil(
-        nama: _nama.text,
         telepon: _telepon.text,
-        email: _email.text,
         jenisKendaraan: _kendaraan.text,
         platNomor: _plat.text.toUpperCase(),
         deskripsi: _tentang.text,
         namaBank: _bank.text,
         noRekening: _rekening.text,
         atasNama: _atasNama.text,
+        kataSandi: kataSandi,
       );
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -140,7 +159,10 @@ class _KelolaProfilTeknisiPageState extends State<KelolaProfilTeknisiPage> {
         _menyimpan = false;
         _galatServer = e.galatKolom;
       });
-      if (e.galatKolom.isEmpty) {
+      final galatSandi = e.galatKolom['kata_sandi'];
+      if (galatSandi != null) {
+        _pesan(galatSandi);
+      } else if (e.galatKolom.isEmpty) {
         _pesan(e.pesan);
       } else {
         _formKey.currentState!.validate();
@@ -229,6 +251,8 @@ class _KelolaProfilTeknisiPageState extends State<KelolaProfilTeknisiPage> {
               ikon: Icons.person_outline,
               controller: _nama,
               bisaDiubah: _modeEdit,
+              terkunci: true,
+              alasanKunci: 'Nama sesuai dokumen verifikasi, hubungi Admin',
               onChanged: (_) => setState(() {}),
               validator: (v) => wajib(v, 'Nama') ?? _server('nama'),
             ),
@@ -246,6 +270,8 @@ class _KelolaProfilTeknisiPageState extends State<KelolaProfilTeknisiPage> {
               ikon: Icons.mail_outline,
               controller: _email,
               bisaDiubah: _modeEdit,
+              terkunci: true,
+              alasanKunci: 'Email dipakai untuk masuk dan tidak bisa diubah',
               keyboardType: TextInputType.emailAddress,
               validator: (v) =>
                   (v == null ||
@@ -282,6 +308,29 @@ class _KelolaProfilTeknisiPageState extends State<KelolaProfilTeknisiPage> {
             ),
             const SizedBox(height: 8),
             const JudulBagianProfil('Rekening Pencairan'),
+            if (_modeEdit)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.shield_outlined,
+                      size: 16,
+                      color: AppColors.teksSamar,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Mengganti rekening akan meminta kata sandi.',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11,
+                          color: AppColors.teksSamar,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             IsianProfil(
               label: 'Bank',
               ikon: Icons.account_balance_outlined,
@@ -335,7 +384,7 @@ class _KelolaProfilTeknisiPageState extends State<KelolaProfilTeknisiPage> {
                 ItemMenuProfil(
                   ikon: Icons.support_agent,
                   label: 'Pusat Bantuan',
-                  onTap: () => _buka(const PengaduanPage()),
+                  onTap: () => _buka(const PusatBantuanPage(teknisi: true)),
                 ),
                 ItemMenuProfil(
                   ikon: Icons.logout,
@@ -348,6 +397,73 @@ class _KelolaProfilTeknisiPageState extends State<KelolaProfilTeknisiPage> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Dialog kata sandi untuk mengganti rekening pencairan.
+class _DialogKataSandiRekening extends StatefulWidget {
+  const _DialogKataSandiRekening();
+
+  @override
+  State<_DialogKataSandiRekening> createState() =>
+      _DialogKataSandiRekeningState();
+}
+
+class _DialogKataSandiRekeningState extends State<_DialogKataSandiRekening> {
+  final _isian = TextEditingController();
+  bool _tampil = false;
+
+  @override
+  void dispose() {
+    _isian.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Konfirmasi kata sandi'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Demi keamanan pencairan, masukkan kata sandi untuk mengganti '
+            'rekening.',
+            style: TextStyle(fontSize: 13),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('kata-sandi-rekening'),
+            controller: _isian,
+            obscureText: !_tampil,
+            autofocus: true,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              labelText: 'Kata sandi',
+              suffixIcon: IconButton(
+                tooltip: _tampil ? 'Sembunyikan' : 'Tampilkan',
+                onPressed: () => setState(() => _tampil = !_tampil),
+                icon: Icon(_tampil ? Icons.visibility_off : Icons.visibility),
+              ),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        TextButton(
+          key: const Key('konfirmasi-kata-sandi-rekening'),
+          onPressed: _isian.text.isEmpty
+              ? null
+              : () => Navigator.of(context).pop(_isian.text),
+          child: const Text('Konfirmasi'),
+        ),
+      ],
     );
   }
 }

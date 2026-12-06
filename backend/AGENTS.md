@@ -27,14 +27,16 @@ API dan panel Admin untuk aplikasi pemesanan servis AC ACare.
 | `POST /api/daftar` | Daftar pelanggan |
 | `POST /api/daftar/teknisi` | Daftar teknisi (multipart, 5 dokumen `dokumen[cv\|lamaran_kerja\|ktp\|ijazah\|pas_foto]`), status `menunggu` |
 | `POST /api/masuk` | `email`, `kata_sandi`, `peran` → `token` + `pengguna` (nomor telepon tidak dipakai untuk login, tetap wajib saat daftar) |
+| `POST /api/lupa-kata-sandi` | `email` → kode 6 digit ke email (hash di tabel bawaan `password_reset_tokens`, berlaku 15 menit, kode baru menggantikan lama; hitungan salah di cache); jawaban sama walau email tidak terdaftar; 1x per email per 60 detik (429 `terlalu_banyak_percobaan`); 503 `email_gagal` bila SMTP gagal |
+| `POST /api/lupa-kata-sandi/atur-ulang` | `email`, `kode`, `kata_sandi` + `_confirmation` (min. 8); 5x salah → kode hangus; berhasil → semua token akun dicabut |
 | `POST /api/keluar` | Cabut token perangkat ini |
-| `GET/PUT /api/saya` | Data akun; ubah sebagian (teknisi juga kendaraan & deskripsi) |
+| `GET/PUT /api/saya` | Data akun + `terkunci` (kolom yang tidak bisa diubah: `email`, dan `nama` untuk teknisi; nilai sama tetap diterima). Ubah sebagian (teknisi juga kendaraan, deskripsi, rekening). Ganti rekening (`nama_bank`/`no_rekening`/`atas_nama`) wajib `kata_sandi` |
 | `POST /api/saya/foto` | Foto profil (disk `public`) |
 | `PUT /api/saya/kata-sandi` | Mengeluarkan perangkat lain |
 | `PUT/DELETE /api/saya/perangkat` | Daftar / lepas token FCM perangkat (`token`); satu token milik satu akun (pindah bila akun lain masuk di HP yang sama) |
 | `GET /api/layanan` | Katalog layanan aktif + harga awal |
 | `GET/POST /api/alamat`, `PUT/DELETE /api/alamat/{id}` | Alamat tersimpan pelanggan; ubah alamat yang sudah dipakai pesanan = baris baru (id baru), yang lama di-soft-delete |
-| `GET/POST /api/pesanan`, `GET /api/pesanan/{id}` | Pesanan pelanggan; `?status=aktif\|terjadwal\|selesai\|dibatalkan`. Dengan `id_pesanan_asal` (pesanan `selesai` miliknya) = jadwal ulang ke teknisi yang sama (`App\Services\JadwalServis`): besok s.d. 30 hari, 08.00–20.00 WIB (`jadwal_tidak_valid`), bentrok → 409 `bentrok_jadwal`; tanpa itu = pesan sekarang (`jadwal_service` = sekarang). Data `jenis` dan blok `jadwal` |
+| `GET/POST /api/pesanan`, `GET /api/pesanan/{id}` | Pesanan pelanggan; `?status=aktif\|terjadwal\|selesai\|dibatalkan`. Unit AC: `unit[]` (1–5, tiap unit `jenis_ac`, `pk`, `merek` opsional; disimpan di `pesanan.unit_ac`, kolom `jenis_ac/pk/merek` = unit pertama) atau format lama `jumlah_unit` + `jenis_ac/pk/merek`; respons selalu memuat `unit`. Dengan `id_pesanan_asal` (pesanan `selesai` miliknya) = jadwal ulang ke teknisi yang sama (`App\Services\JadwalServis`): besok s.d. 30 hari, 08.00–20.00 WIB (`jadwal_tidak_valid`), bentrok → 409 `bentrok_jadwal`; tanpa itu = pesan sekarang (`jadwal_service` = sekarang). Data `jenis` dan blok `jadwal` |
 | `POST /api/pesanan/{id}/batal` | Saat `mencari_teknisi`, `menunggu_konfirmasi`, atau `terjadwal` (teknisi diberi notifikasi `jadwal_batal`); tagihan belum dibayar → `kedaluwarsa`, sudah dibayar → `tertahan` |
 | `POST /api/pesanan/{id}/biaya` | Pelanggan `setuju` true/false atas rincian biaya teknisi |
 | `POST /api/pesanan/{id}/pembayaran/{idPembayaran}/bayar` | `metode` = channel Xendit (`QRIS`, `BNI\|BRI\|MANDIRI_VIRTUAL_ACCOUNT`, `DANA`, `SHOPEEPAY`) → `pembayaran[].instruksi` berisi kode QR / nomor VA / tautan e-wallet (berlaku 30 menit); 503 `pembayaran_belum_siap` bila kunci kosong, 502 `xendit_gagal` |

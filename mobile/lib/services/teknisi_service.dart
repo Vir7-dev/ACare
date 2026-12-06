@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../models/unit_ac.dart';
 import 'api_client.dart';
 import 'perangkat.dart';
 
@@ -130,18 +131,23 @@ class TawaranPesanan {
     final pk = (j['pk'] as num?)?.toDouble();
     final merek = (j['merek'] as String?)?.trim();
     final jenis = (j['jenis_ac'] as String?) ?? '';
+    final daftarUnit = UnitAc.daftarDariJson(j['unit']);
+    final beragam =
+        daftarUnit.length > 1 && daftarUnit.any((u) => u != daftarUnit.first);
     return TawaranPesanan(
       id: j['id'] as int,
       kode: j['kode'] as String? ?? '',
       layanan: j['layanan'] as String? ?? '',
-      unitAc:
-          [
-            '${j['jumlah_unit'] ?? 1} Unit AC',
-            if (jenis.isNotEmpty)
-              '${jenis[0].toUpperCase()}${jenis.substring(1)}',
-            if (pk != null) '${pk == pk.roundToDouble() ? pk.toInt() : pk} PK',
-          ].join(' ') +
-          (merek == null || merek.isEmpty ? '' : ' • $merek'),
+      unitAc: beragam
+          ? ringkasUnitAc(daftarUnit)
+          : [
+                  '${j['jumlah_unit'] ?? 1} Unit AC',
+                  if (jenis.isNotEmpty)
+                    '${jenis[0].toUpperCase()}${jenis.substring(1)}',
+                  if (pk != null)
+                    '${pk == pk.roundToDouble() ? pk.toInt() : pk} PK',
+                ].join(' ') +
+                (merek == null || merek.isEmpty ? '' : ' • $merek'),
       ongkosAwal: (j['biaya_awal'] as num?)?.toInt() ?? 0,
       bisaBiayaTambahan: j['bisa_biaya_tambahan'] == true,
       namaPelanggan: pelanggan['nama'] as String? ?? '',

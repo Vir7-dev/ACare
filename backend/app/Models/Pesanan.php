@@ -124,7 +124,7 @@ class Pesanan extends Model
     protected $fillable = [
         'id_pelanggan', 'id_teknisi', 'id_teknisi_ditawari', 'jenis_pesanan', 'id_pesanan_asal',
         'batas_konfirmasi', 'batas_bayar', 'dikonfirmasi_pada', 'pengingat_h1_pada', 'pengingat_1jam_pada', 'pencarian_dimulai_pada', 'id_lokasi', 'detail_lokasi', 'jadwal_service', 'jenis_ac', 'pk',
-        'merek', 'detail_layanan',
+        'merek', 'unit_ac', 'detail_layanan',
         'catatan_pelanggan', 'catatan_biaya', 'catatan_pengerjaan', 'status_pesanan', 'total_biaya',
         'status_biaya', 'batas_tawaran', 'teknisi_menolak', 'batas_persetujuan_biaya',
         'biaya_ditanggapi_pada', 'alasan_pembatalan',
@@ -138,6 +138,8 @@ class Pesanan extends Model
             'jadwal_service' => 'datetime',
             // Isian khusus layanan: keluhan, jenis_freon, jenis_pekerjaan.
             'detail_layanan' => 'array',
+            // Daftar unit AC: [{jenis_ac, pk, merek}, ...].
+            'unit_ac' => 'array',
             'pk' => 'decimal:1',
             'total_biaya' => 'decimal:2',
             'batas_tawaran' => 'datetime',
@@ -202,6 +204,33 @@ class Pesanan extends Model
     public function terjadwal(): bool
     {
         return $this->jenis_pesanan === self::JENIS_TERJADWAL;
+    }
+
+    /**
+     * Daftar unit AC pesanan. Pesanan lama (tanpa unit_ac) dibentuk dari
+     * kolom jenis_ac/pk/merek sebanyak jumlah unit layanan.
+     *
+     * @return list<array{jenis_ac: ?string, pk: ?float, merek: ?string}>
+     */
+    public function daftarUnit(): array
+    {
+        if (is_array($this->unit_ac) && $this->unit_ac !== []) {
+            return array_values(array_map(fn (array $u) => [
+                'jenis_ac' => $u['jenis_ac'] ?? null,
+                'pk' => isset($u['pk']) ? (float) $u['pk'] : null,
+                'merek' => $u['merek'] ?? null,
+            ], $this->unit_ac));
+        }
+
+        $jumlah = (int) ($this->relationLoaded('detail')
+            ? $this->detail->firstWhere('jenis_item', DetailPesanan::JENIS_LAYANAN)?->jumlah
+            : $this->detail()->where('jenis_item', DetailPesanan::JENIS_LAYANAN)->value('jumlah'));
+
+        return array_fill(0, max(1, $jumlah), [
+            'jenis_ac' => $this->jenis_ac,
+            'pk' => $this->pk === null ? null : (float) $this->pk,
+            'merek' => $this->merek,
+        ]);
     }
 
     /** Perkiraan lama pengerjaan: estimasi layanan × jumlah unit. */

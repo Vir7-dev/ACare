@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AlamatController;
 use App\Http\Controllers\Api\AutentikasiController;
 use App\Http\Controllers\Api\DompetController;
 use App\Http\Controllers\Api\LayananController;
+use App\Http\Controllers\Api\LupaKataSandiController;
 use App\Http\Controllers\Api\NotifikasiController;
 use App\Http\Controllers\Api\PembayaranController;
 use App\Http\Controllers\Api\PengaduanController;
@@ -25,6 +26,8 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('throttle:10,1')->group(function () {
     Route::post('/daftar', [AutentikasiController::class, 'daftar'])->name('api.daftar');
     Route::post('/daftar/teknisi', [AutentikasiController::class, 'daftarTeknisi'])->name('api.daftar.teknisi');
+    Route::post('/lupa-kata-sandi', [LupaKataSandiController::class, 'minta'])->name('api.lupa-kata-sandi');
+    Route::post('/lupa-kata-sandi/atur-ulang', [LupaKataSandiController::class, 'aturUlang'])->name('api.lupa-kata-sandi.atur-ulang');
 });
 Route::post('/masuk', [AutentikasiController::class, 'masuk'])->name('api.masuk');
 

@@ -1,7 +1,7 @@
 # Rencana Pengembangan Backend ACare
 
-Persentase = perkiraan bagian yang sudah selesai (per 4 Des 2026).
-Gambaran keseluruhan backend: sekitar 93%.
+Persentase = perkiraan bagian yang sudah selesai (per 6 Des 2026).
+Gambaran keseluruhan backend: sekitar 97% (sisa: persiapan rilis).
 
 Sudah berjalan: autentikasi (email + kata sandi, Sanctum), profil, alamat, katalog
 layanan, alur pesanan dan teknisi, pembayaran Xendit 2 tahap, notifikasi
@@ -34,13 +34,14 @@ FCM, dompet dan pencairan teknisi, panel Admin.
   (`menuju_lokasi`). Lunas tapi tidak dimulai sampai rentang habis → batal,
   dana `tertahan` (refund biasa).
 
-## Berikutnya (disepakati)
+## Selesai (6 Des 2026)
 
 | # | Tahap | Isi | Selesai |
 |---|---|---|---|
-| 12 | Daftar unit AC | Maks. 5 unit per pesanan, tiap unit jenis/PK/merek sendiri (kolom JSON; kolom lama = unit pertama) | 0% |
-| 13 | Kunci data profil | Email terkunci; nama teknisi terkunci; ganti rekening teknisi wajib kata sandi; ikon gembok | 0% |
-| 14 | Panduan awal & FAQ | Onboarding 3 layar, FAQ di Pusat Bantuan, teks info singkat | 0% |
+| 1 | Lupa kata sandi lewat email | Kode 6 digit via SMTP (dari `feature/email-smtp`), berlaku 15 menit, maks. 5x salah, semua token dicabut | **100%** |
+| 12 | Daftar unit AC | Maks. 5 unit per pesanan, tiap unit jenis/PK/merek sendiri (kolom JSON; kolom lama = unit pertama) | **100%** (backend + mobile + Admin) |
+| 13 | Kunci data profil | Email terkunci; nama teknisi terkunci; ganti rekening teknisi wajib kata sandi; ikon gembok | **100%** |
+| 14 | Panduan awal & FAQ | Onboarding 3 layar (sekali, bisa dilewati), FAQ pelanggan/teknisi dengan pencarian di Pusat Bantuan | **100%** (mobile) |
 
 ## Selesai (3 Des 2026)
 
@@ -56,7 +57,6 @@ FCM, dompet dan pencairan teknisi, panel Admin.
 
 | # | Tahap | Isi | Selesai |
 |---|---|---|---|
-| 1 | Lupa kata sandi lewat email | `POST /api/lupa-kata-sandi` (kirim kode 6 digit, berlaku 15 menit, jawaban sama walau email tidak terdaftar) dan `POST /api/lupa-kata-sandi/atur-ulang` (`email`, `kode`, `kata_sandi`, `kata_sandi_confirmation`, cabut semua token). Tabel kode reset, batas percobaan, layanan email (lokal: `MAIL_MAILER=log`) | 0% (tampilan mobile siap) |
 | 11 | Persiapan rilis | Server HTTPS, cron `schedule:run`, kunci Xendit live + URL webhook, konfigurasi email, cadangan database, `APP_DEBUG=false` | 0% |
 
 ## Catatan lain
@@ -68,8 +68,7 @@ FCM, dompet dan pencairan teknisi, panel Admin.
 - Saat pelanggan ganti metode bayar, kode VA/QR lama masih bisa dibayar
   (webhook tetap dikenali lewat `reference_id`).
 - Berkas tidak terpakai: `mobile/lib/pages/pelanggan/daftar_pelanggan_page.dart`.
-- Setelah teknisi menyelesaikan order, pemeriksaan berkala bisa memuat lagi
-  pekerjaan berstatus `menunggu_pembayaran`; perlu diputuskan apakah teknisi
-  dianggap masih sibuk sampai pelanggan melunasi.
+- Teknisi tidak dianggap sibuk selama pesanan menunggu pelunasan
+  (`Pesanan::STATUS_DIKERJAKAN_TEKNISI`): boleh offline/terima pesanan lain.
 - `FIREBASE_CREDENTIALS` di `backend/.env.example` terisi; pastikan bukan
   kunci asli.

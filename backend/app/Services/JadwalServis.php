@@ -143,7 +143,8 @@ class JadwalServis
             return [422, 'jadwal_tidak_valid', $galat];
         }
 
-        $unit = (int) $data['jumlah_unit'];
+        $daftarUnit = $data['unit_ac'];
+        $unit = count($daftarUnit);
         $rentang = [$jadwal, $jadwal->copy()->addMinutes(self::durasiKerja($layanan, $unit) + Pesanan::CADANGAN_MENIT)];
         if ($bentrok = $this->bentrokPelanggan($pelanggan->id_pengguna, $rentang)) {
             return [409, 'bentrok_jadwal', 'Waktu ini bertabrakan dengan pesananmu '.$bentrok->kode
@@ -153,7 +154,7 @@ class JadwalServis
             return [409, 'teknisi_tidak_tersedia', $teknisi->pengguna->nama.' sudah punya jadwal di waktu itu. Pilih jam lain.'];
         }
 
-        $pesanan = DB::transaction(function () use ($pelanggan, $asal, $layanan, $data, $jadwal, $unit) {
+        $pesanan = DB::transaction(function () use ($pelanggan, $asal, $layanan, $data, $jadwal, $unit, $daftarUnit) {
             $pesanan = Pesanan::create([
                 'id_pelanggan' => $pelanggan->id_pengguna,
                 'id_teknisi' => $asal->id_teknisi,
@@ -163,9 +164,10 @@ class JadwalServis
                 'id_lokasi' => $data['id_lokasi'],
                 'detail_lokasi' => $data['detail_lokasi'] ?? null,
                 'jadwal_service' => $jadwal,
-                'jenis_ac' => $data['jenis_ac'],
-                'pk' => $data['pk'],
-                'merek' => $data['merek'] ?? null,
+                'jenis_ac' => $daftarUnit[0]['jenis_ac'],
+                'pk' => $daftarUnit[0]['pk'],
+                'merek' => $daftarUnit[0]['merek'],
+                'unit_ac' => $daftarUnit,
                 'detail_layanan' => $data['detail_layanan'] ?: null,
                 'catatan_pelanggan' => $data['catatan'] ?? null,
                 'batas_konfirmasi' => now()->addHours(Pesanan::BATAS_KONFIRMASI_JAM),

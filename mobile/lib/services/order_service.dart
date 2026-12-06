@@ -10,9 +10,12 @@ import '../models/status_layanan.dart';
 import '../models/tagihan.dart';
 import '../models/tagihan_online.dart';
 import '../models/teknisi.dart';
+import '../models/unit_ac.dart';
 import 'api_client.dart';
 import 'layanan_service.dart';
 import 'refund_service.dart';
+
+export '../models/unit_ac.dart';
 
 /// Status ringkas pesanan pelanggan.
 enum StatusPesananPelanggan {
@@ -33,17 +36,6 @@ enum StatusPesananPelanggan {
     'dibatalkan' => dibatalkan,
     _ => dikerjakan,
   };
-}
-
-/// Jenis AC yang bisa dipilih pelanggan.
-enum JenisAc {
-  split('Split'),
-  cassette('Cassette'),
-  standing('Standing'),
-  window('Window');
-
-  final String label;
-  const JenisAc(this.label);
 }
 
 /// Pilihan jenis pekerjaan untuk layanan Bongkar Pasang.
@@ -83,6 +75,10 @@ class PesananPelanggan {
   final String? statusServer;
 
   final Layanan layanan;
+
+  /// Daftar unit AC (tiap unit boleh berbeda). Kosong = semua unit sama
+  /// dengan [jenisAc]/[pk]/[merek] sebanyak [jumlahUnit] (data lama).
+  final List<UnitAc> unit;
   final int jumlahUnit;
   final JenisAc jenisAc;
   final double pk;
@@ -153,6 +149,7 @@ class PesananPelanggan {
     this.idPembayaranAwal,
     this.statusServer,
     required this.layanan,
+    this.unit = const [],
     required this.jumlahUnit,
     required this.jenisAc,
     required this.pk,
@@ -221,10 +218,9 @@ class PesananPelanggan {
       idPembayaranAwal: awal?['id'] as int?,
       statusServer: j['status'] as String?,
       layanan: layanan,
+      unit: UnitAc.daftarDariJson(j['unit']),
       jumlahUnit: (j['jumlah_unit'] as num?)?.toInt() ?? 1,
-      jenisAc:
-          JenisAc.values.where((e) => e.name == j['jenis_ac']).firstOrNull ??
-          JenisAc.split,
+      jenisAc: JenisAc.dariNama(j['jenis_ac']),
       pk: (j['pk'] as num?)?.toDouble() ?? 1,
       merek: j['merek'] as String?,
       alamat: alamat?['alamat_lengkap'] as String? ?? '',
@@ -302,6 +298,7 @@ class PesananPelanggan {
     pk: pk,
     merek: merek,
     jumlahUnit: jumlahUnit,
+    unit: daftarUnit,
   );
 
   /// Pesanan terjadwal yang sudah diterima teknisi tapi belum dibayar.
@@ -358,9 +355,19 @@ class PesananPelanggan {
       status != StatusPesananPelanggan.selesai &&
       status != StatusPesananPelanggan.dibatalkan;
 
-  String get ringkasanUnit =>
-      '$jumlahUnit Unit AC ${jenisAc.label} ${_pkLabel(pk)} PK'
-      '${merek == null || merek!.trim().isEmpty ? '' : ' • $merek'}';
+  /// Daftar unit AC lengkap (data lama dibentuk dari kolom tunggal).
+  List<UnitAc> get daftarUnit => unit.isNotEmpty
+      ? unit
+      : List.filled(
+          jumlahUnit,
+          UnitAc(
+            jenis: jenisAc,
+            pk: pk,
+            merek: merek == null || merek!.trim().isEmpty ? null : merek,
+          ),
+        );
+
+  String get ringkasanUnit => ringkasUnitAc(daftarUnit);
 
   String get alamatLengkap =>
       detailAlamat.trim().isEmpty ? alamat : '$detailAlamat, $alamat';
@@ -398,6 +405,7 @@ class PesananPelanggan {
       idPembayaranAwal: idPembayaranAwal,
       statusServer: statusServer,
       layanan: layanan,
+      unit: unit,
       jumlahUnit: jumlahUnit,
       jenisAc: jenisAc,
       pk: pk,
@@ -435,10 +443,6 @@ class PesananPelanggan {
     );
   }
 }
-
-/// Label PK yang rapi: `0.5`, `1`, `1.5`, `2`.
-String _pkLabel(double pk) =>
-    pk == pk.roundToDouble() ? pk.toStringAsFixed(0) : pk.toString();
 
 /// Pesanan pelanggan lewat API `/api/pesanan`.
 ///
@@ -523,10 +527,7 @@ class OrderService {
   Future<PesananPelanggan> ajukanJadwal({
     required int idPesananAsal,
     required Layanan layanan,
-    required int jumlahUnit,
-    required String jenisAc,
-    required double pk,
-    String? merek,
+    required List<UnitAc> unit,
     required int idLokasi,
     String detailAlamat = '',
     required DateTime waktu,
@@ -544,10 +545,7 @@ class OrderService {
     final res = await ApiClient.post('/pesanan', {
       'id_pesanan_asal': idPesananAsal,
       'id_layanan': idLayanan,
-      'jumlah_unit': jumlahUnit,
-      'jenis_ac': jenisAc,
-      'pk': pk,
-      if (merek != null && merek.trim().isNotEmpty) 'merek': merek.trim(),
+      'unit': [for (final u in unit) u.keJson()],
       'id_lokasi': idLokasi,
       if (detailAlamat.trim().isNotEmpty) 'detail_lokasi': detailAlamat.trim(),
       'jadwal_service': waktu.toUtc().toIso8601String(),
@@ -628,10 +626,7 @@ class OrderService {
     }
     final res = await ApiClient.post('/pesanan', {
       'id_layanan': idLayanan,
-      'jumlah_unit': draf.jumlahUnit,
-      'jenis_ac': draf.jenisAc.name,
-      'pk': draf.pk,
-      'merek': ?draf.merek,
+      'unit': [for (final u in draf.daftarUnit) u.keJson()],
       'id_lokasi': draf.idLokasi,
       'detail_lokasi': draf.detailAlamat,
       'jadwal_service': draf.jadwal.toUtc().toIso8601String(),

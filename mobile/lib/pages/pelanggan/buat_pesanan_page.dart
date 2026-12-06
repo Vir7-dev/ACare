@@ -11,6 +11,7 @@ import '../../services/sesi_pengguna.dart';
 import '../../theme/app_colors.dart';
 import 'kelola_alamat_page.dart';
 import 'ringkasan_pembayaran_page.dart';
+import '../../widgets/editor_unit_ac.dart';
 import '../../widgets/validasi_form.dart';
 
 /// Form detail pesanan: dipilih dari "Lihat Detail" atau kategori di beranda.
@@ -46,13 +47,13 @@ class _BuatPesananPageState extends State<BuatPesananPage>
 
   final _formKey = GlobalKey<FormState>();
   final _detailAlamat = TextEditingController();
-  final _merek = TextEditingController();
   final _catatan = TextEditingController();
 
   late final Layanan _layanan = widget.layanan;
-  int _jumlahUnit = 1;
-  JenisAc? _jenisAc;
-  double? _pk;
+
+  /// Unit AC yang akan diservis (tiap unit boleh berbeda).
+  final List<DrafUnitAc> _unit = [DrafUnitAc()];
+  bool _galatUnit = false;
   JenisBongkarPasang _bongkarPasang = JenisBongkarPasang.pasangBaru;
 
   final Set<String> _keluhanDipilih = {};
@@ -63,8 +64,6 @@ class _BuatPesananPageState extends State<BuatPesananPage>
   XFile? _fotoKondisi;
   Uint8List? _bytesFoto;
 
-  String? _errorJenisAc;
-  String? _errorPk;
   String? _errorFreon;
 
   String _alamat = '';
@@ -126,7 +125,9 @@ class _BuatPesananPageState extends State<BuatPesananPage>
   @override
   void dispose() {
     _detailAlamat.dispose();
-    _merek.dispose();
+    for (final u in _unit) {
+      u.dispose();
+    }
     _catatan.dispose();
     super.dispose();
   }
@@ -165,8 +166,7 @@ class _BuatPesananPageState extends State<BuatPesananPage>
 
   /// Isian yang belum lengkap; tombol Lanjut aktif bila kosong.
   List<String> get _kurang => [
-    if (_jenisAc == null) 'jenis AC',
-    if (_pk == null) 'kapasitas PK',
+    ...EditorUnitAc.kurang(_unit),
     if (_perluFreon && _freon == null) 'jenis freon',
     if (_idLokasi == null) 'alamat',
     if (!formValid) 'detail alamat / patokan',
@@ -175,13 +175,12 @@ class _BuatPesananPageState extends State<BuatPesananPage>
   void _lanjut() {
     if (!_formKey.currentState!.validate()) return;
     setState(() {
-      _errorJenisAc = _jenisAc == null ? 'Jenis AC wajib dipilih' : null;
-      _errorPk = _pk == null ? 'Kapasitas PK wajib dipilih' : null;
+      _galatUnit = _unit.any((u) => !u.lengkap);
       _errorFreon = _perluFreon && _freon == null
           ? 'Jenis freon wajib dipilih'
           : null;
     });
-    if (_errorJenisAc != null || _errorPk != null || _errorFreon != null) {
+    if (_galatUnit || _errorFreon != null) {
       _pesanValidasi('Lengkapi data AC terlebih dahulu');
       return;
     }
@@ -195,13 +194,15 @@ class _BuatPesananPageState extends State<BuatPesananPage>
 
     FocusScope.of(context).unfocus();
 
+    final unit = [for (final u in _unit) u.keUnit()];
     final pesanan = PesananPelanggan(
       idLokasi: _idLokasi,
       layanan: _layanan,
-      jumlahUnit: _jumlahUnit,
-      jenisAc: _jenisAc!,
-      pk: _pk!,
-      merek: _merek.text.trim().isEmpty ? null : _merek.text.trim(),
+      unit: unit,
+      jumlahUnit: unit.length,
+      jenisAc: unit.first.jenis,
+      pk: unit.first.pk,
+      merek: unit.first.merek,
       alamat: _alamat,
       detailAlamat: _detailAlamat.text.trim(),
       jadwal: _jadwal,
@@ -209,7 +210,7 @@ class _BuatPesananPageState extends State<BuatPesananPage>
       detailLayanan: _detailLayanan(),
       metodeBayar: '',
       fotoKondisi: _fotoKondisi,
-      biayaAwal: OrderService.hitungBiayaAwal(_layanan, _jumlahUnit),
+      biayaAwal: OrderService.hitungBiayaAwal(_layanan, unit.length),
     );
 
     Navigator.of(context).push(
@@ -265,20 +266,12 @@ class _BuatPesananPageState extends State<BuatPesananPage>
             _kartuLayanan(),
             const SizedBox(height: 20),
             _judul('Data AC'),
-            _stepperJumlahUnit(),
-            const SizedBox(height: 12),
-            _pilihanJenisAc(),
-            if (_errorJenisAc != null) _teksError(_errorJenisAc!),
-            const SizedBox(height: 12),
-            _pilihanPk(),
-            if (_errorPk != null) _teksError(_errorPk!),
-            const SizedBox(height: 12),
-            _input(
-              label: 'Merek AC (opsional)',
-              hint: 'Contoh: Daikin, Panasonic',
-              icon: Icons.business_outlined,
-              controller: _merek,
-              validator: (_) => null,
+            EditorUnitAc(
+              unit: _unit,
+              tampilkanGalat: _galatUnit,
+              onBerubah: () => setState(() {
+                if (_unit.every((u) => u.lengkap)) _galatUnit = false;
+              }),
             ),
             if (_perluKeluhan) ...[
               const SizedBox(height: 20),
@@ -527,105 +520,6 @@ class _BuatPesananPageState extends State<BuatPesananPage>
       style: const TextStyle(fontSize: 11, color: AppColors.merah),
     ),
   );
-
-  Widget _stepperJumlahUnit() {
-    return Row(
-      children: [
-        Text('Jumlah unit', style: GoogleFonts.plusJakartaSans(fontSize: 12)),
-        const Spacer(),
-        _tombolBulat(
-          ikon: Icons.remove,
-          aktif: _jumlahUnit > 1,
-          onTap: () => setState(() => _jumlahUnit--),
-        ),
-        SizedBox(
-          width: 44,
-          child: Text(
-            '$_jumlahUnit',
-            textAlign: TextAlign.center,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-        _tombolBulat(
-          ikon: Icons.add,
-          aktif: _jumlahUnit < 5,
-          onTap: () => setState(() => _jumlahUnit++),
-        ),
-      ],
-    );
-  }
-
-  Widget _tombolBulat({
-    required IconData ikon,
-    required bool aktif,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: aktif ? onTap : null,
-      customBorder: const CircleBorder(),
-      // Lingkaran 36 px, area sentuh 48 px.
-      child: SizedBox(
-        width: 48,
-        height: 48,
-        child: Center(
-          child: Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: aktif ? AppColors.biru : AppColors.garis,
-              ),
-            ),
-            child: Icon(
-              ikon,
-              size: 18,
-              color: aktif ? AppColors.biru : AppColors.teksNonaktif,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _pilihanJenisAc() {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        for (final j in JenisAc.values)
-          _chipPilihan(
-            label: j.label,
-            dipilih: _jenisAc == j,
-            onTap: () => setState(() {
-              _jenisAc = j;
-              _errorJenisAc = null;
-            }),
-          ),
-      ],
-    );
-  }
-
-  Widget _pilihanPk() {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        for (final pk in const [0.5, 1.0, 1.5, 2.0])
-          _chipPilihan(
-            label: '${_pkLabel(pk)} PK',
-            dipilih: _pk == pk,
-            onTap: () => setState(() {
-              _pk = pk;
-              _errorPk = null;
-            }),
-          ),
-      ],
-    );
-  }
 
   Widget _pilihanFreon() {
     return Wrap(
@@ -885,7 +779,3 @@ class _BuatPesananPageState extends State<BuatPesananPage>
     );
   }
 }
-
-/// Label PK yang rapi: `0.5`, `1`, `1.5`, `2`.
-String _pkLabel(double pk) =>
-    pk == pk.roundToDouble() ? pk.toStringAsFixed(0) : pk.toString();

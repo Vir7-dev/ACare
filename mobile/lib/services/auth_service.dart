@@ -190,6 +190,7 @@ class AuthService {
     String? namaBank,
     String? noRekening,
     String? atasNama,
+    String? kataSandi,
   }) async {
     final res = await ApiClient.put('/saya', {
       'nama': ?nama?.trim(),
@@ -201,6 +202,8 @@ class AuthService {
       'nama_bank': ?namaBank?.trim(),
       'no_rekening': ?noRekening?.trim(),
       'atas_nama': ?atasNama?.trim(),
+      // Wajib bila rekening pencairan diganti.
+      'kata_sandi': ?kataSandi,
     });
     return _simpanAkun(Akun.dariJson(res['data'] as Map<String, dynamic>));
   }

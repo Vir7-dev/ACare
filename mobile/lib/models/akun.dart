@@ -12,6 +12,12 @@ class Akun {
   /// Hanya terisi untuk teknisi.
   final DataTeknisi? teknisi;
 
+  /// Kolom profil yang tidak bisa diubah sendiri (dari server), misal
+  /// `email`, dan `nama` untuk teknisi.
+  final List<String> kolomTerkunci;
+
+  bool terkunci(String kolom) => kolomTerkunci.contains(kolom);
+
   const Akun({
     required this.id,
     required this.nama,
@@ -20,6 +26,7 @@ class Akun {
     required this.role,
     this.fotoProfil,
     this.teknisi,
+    this.kolomTerkunci = const ['email'],
   });
 
   factory Akun.dariJson(Map<String, dynamic> j) => Akun(
@@ -32,6 +39,9 @@ class Akun {
     teknisi: j['teknisi'] is Map<String, dynamic>
         ? DataTeknisi.dariJson(j['teknisi'] as Map<String, dynamic>)
         : null,
+    kolomTerkunci: j['terkunci'] is List
+        ? [for (final k in j['terkunci'] as List) '$k']
+        : [if (j['role'] == 'teknisi') 'nama', 'email'],
   );
 
   Map<String, dynamic> keJson() => {
@@ -41,6 +51,7 @@ class Akun {
     'no_telepon': noTelepon,
     'role': role,
     'foto_profil': fotoProfil,
+    'terkunci': kolomTerkunci,
     if (teknisi != null) 'teknisi': teknisi!.keJson(),
   };
 }

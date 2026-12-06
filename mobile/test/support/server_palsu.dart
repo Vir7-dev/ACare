@@ -316,6 +316,7 @@ class ServerPalsu {
       'jenis_ac': p['jenis_ac'],
       'pk': p['pk'],
       'merek': p['merek'],
+      'unit': p['unit'],
       'biaya_awal': ((biaya['rincian'] as List).first as Map)['subtotal'],
       'detail_layanan': p['detail_layanan'],
       'catatan': p['catatan'],
@@ -686,7 +687,12 @@ class ServerPalsu {
     final alamatnya = (alamat[idPelanggan] ?? []).firstWhere(
       (a) => a['id'] == isi['id_lokasi'],
     );
-    final unit = (isi['jumlah_unit'] as num).toInt();
+    // Seperti server: `unit` (daftar unit AC) atau format lama jumlah_unit.
+    final daftarUnit = (isi['unit'] as List?)
+        ?.map((u) => Map<String, dynamic>.from(u as Map))
+        .toList();
+    final pertama = daftarUnit?.first ?? isi;
+    final unit = daftarUnit?.length ?? (isi['jumlah_unit'] as num).toInt();
     final total = (l['harga'] as int) * unit;
     final id = 100 + pesanan.length;
     return {
@@ -696,9 +702,19 @@ class ServerPalsu {
       'status': 'mencari_teknisi',
       'layanan': {'id': l['id'], 'nama': l['nama'], 'harga': l['harga']},
       'jumlah_unit': unit,
-      'jenis_ac': isi['jenis_ac'],
-      'pk': isi['pk'],
-      'merek': isi['merek'],
+      'jenis_ac': pertama['jenis_ac'],
+      'pk': pertama['pk'],
+      'merek': pertama['merek'],
+      'unit':
+          daftarUnit ??
+          List.generate(
+            unit,
+            (_) => {
+              'jenis_ac': isi['jenis_ac'],
+              'pk': isi['pk'],
+              'merek': isi['merek'],
+            },
+          ),
       'alamat': alamatnya,
       'detail_lokasi': isi['detail_lokasi'],
       'jadwal_service': isi['jadwal_service'],
@@ -891,6 +907,7 @@ class ServerPalsu {
   Map<String, dynamic> _publik(Map<String, dynamic> a) => {
     for (final e in a.entries)
       if (e.key != 'kata_sandi' && e.key != 'status_akun') e.key: e.value,
+    'terkunci': [if (a['teknisi'] != null) 'nama', 'email'],
   };
 
   http.Response _json(int status, Map<String, dynamic> isi) => http.Response(
@@ -1103,6 +1120,36 @@ class ServerPalsu {
             : normalkanTelepon('${isi['no_telepon']}');
         final unik = _cekUnik(email, telepon, kecuali: saya['id'] as int);
         if (unik.isNotEmpty) return _galat(unik);
+        // Seperti server: email & nama teknisi terkunci, ganti rekening
+        // wajib kata sandi.
+        if (email != null && email != saya['email']) {
+          return _galat({
+            'email': 'Email tidak bisa diubah. Hubungi Admin bila perlu.',
+          });
+        }
+        final tk = saya['teknisi'] as Map<String, dynamic>?;
+        if (tk != null &&
+            isi['nama'] != null &&
+            '${isi['nama']}'.trim() != saya['nama']) {
+          return _galat({
+            'nama':
+                'Nama teknisi sesuai data verifikasi dan tidak bisa diubah.',
+          });
+        }
+        final gantiRekening =
+            tk != null &&
+            [
+              'nama_bank',
+              'no_rekening',
+              'atas_nama',
+            ].any((k) => isi.containsKey(k) && '${isi[k]}' != '${tk[k]}');
+        if (gantiRekening && isi['kata_sandi'] != saya['kata_sandi']) {
+          return _galat({
+            'kata_sandi': isi['kata_sandi'] == null
+                ? 'Masukkan kata sandi untuk mengganti rekening.'
+                : 'Kata sandi tidak sesuai.',
+          });
+        }
         if (isi['nama'] != null) saya['nama'] = '${isi['nama']}'.trim();
         if (email != null) saya['email'] = email;
         if (telepon != null) saya['no_telepon'] = telepon;

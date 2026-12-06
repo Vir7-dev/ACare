@@ -12,9 +12,9 @@ import '../../theme/app_colors.dart';
 import '../../widgets/profil_bersama.dart';
 import '../role_select_page.dart';
 import '../umum/notifikasi_page.dart';
+import '../umum/pusat_bantuan_page.dart';
 import '../umum/ubah_kata_sandi_page.dart';
 import 'kelola_alamat_page.dart';
-import 'pengaduan_page.dart';
 
 /// Profil pelanggan. Tampilan & cara edit sama dengan profil teknisi
 /// (komponen di widgets/profil_bersama.dart). Alamat dikelola lewat menu
@@ -107,11 +107,8 @@ class _ProfilPageState extends State<ProfilPage> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _menyimpan = true);
     try {
-      await AuthService.ubahProfil(
-        nama: _nama.text,
-        telepon: _telepon.text,
-        email: _email.text,
-      );
+      // Email terkunci: tidak dikirim.
+      await AuthService.ubahProfil(nama: _nama.text, telepon: _telepon.text);
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -225,6 +222,8 @@ class _ProfilPageState extends State<ProfilPage> {
               ikon: Icons.mail_outline,
               controller: _email,
               bisaDiubah: _modeEdit,
+              terkunci: true,
+              alasanKunci: 'Email dipakai untuk masuk dan tidak bisa diubah',
               keyboardType: TextInputType.emailAddress,
               validator: (v) =>
                   (v == null ||
@@ -262,7 +261,7 @@ class _ProfilPageState extends State<ProfilPage> {
                 ItemMenuProfil(
                   ikon: Icons.support_agent,
                   label: 'Pusat Bantuan',
-                  onTap: () => _buka(const PengaduanPage()),
+                  onTap: () => _buka(const PusatBantuanPage()),
                 ),
                 ItemMenuProfil(
                   ikon: Icons.logout,
