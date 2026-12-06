@@ -151,12 +151,15 @@ void main() {
     await isi('Masukkan nomor telepon', '0813abc77778888');
     await isi('Masukkan email', 'budi.teknisi@gmail.com');
     await isi('Minimal 8 karakter', 'rahasia123');
+    await isi('Masukkan ulang kata sandi', 'rahasia123');
     await isi('Contoh: Honda Beat', 'Honda Beat');
     await isi('Contoh: BP 1234 AC', 'BP 1 AA');
     await tester.pump();
     expect(find.text('081377778888'), findsOneWidget);
     expect(tombol(tester, 'Selanjutnya'), isNotNull);
 
+    await tester.ensureVisible(find.text('Selanjutnya'));
+    await tester.pump();
     await tester.tap(find.text('Selanjutnya'));
     await tester.pumpAndSettle();
     expect(find.text('Unggah Dokumen'), findsOneWidget);
@@ -169,9 +172,11 @@ void main() {
     expect(find.text('Budi Teknisi'), findsOneWidget);
 
     // Tahap 1 -> halaman sebelumnya.
-    await tester.ensureVisible(find.text('Sudah punya akun? Masuk'));
+    // Tautan "Sudah punya akun? Masuk": teks dan tombol terpisah.
+    final masuk = find.widgetWithText(TextButton, 'Masuk');
+    await tester.ensureVisible(masuk);
     await tester.pump();
-    await tester.tap(find.text('Sudah punya akun? Masuk'));
+    await tester.tap(masuk);
     await tester.pumpAndSettle();
     expect(find.text('halaman masuk'), findsOneWidget);
   });

@@ -55,6 +55,7 @@ void main() {
     await isi(tester, 'Masukkan nomor telepon', '081234567890');
     await isi(tester, 'Masukkan email', 'budi@acare.id');
     await isi(tester, 'Minimal 8 karakter', 'rahasia123');
+    await isi(tester, 'Masukkan ulang kata sandi', 'rahasia123');
     await tester.tap(find.text('Selanjutnya'));
     await tester.pump();
     // Kendaraan wajib diisi.
@@ -85,7 +86,9 @@ void main() {
     );
 
     for (final d in ['CV', 'Lamaran Kerja', 'KTP', 'Ijazah', 'Pas Foto']) {
-      await tester.tap(find.text('Unggah $d'));
+      // Kartu dokumen diketuk lewat judulnya.
+      await tester.ensureVisible(find.text(d));
+      await tester.tap(find.text(d));
       // Ukuran berkas dibaca secara asinkron sungguhan.
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pumpAndSettle();
@@ -98,7 +101,10 @@ void main() {
     // Tahap 3: rekening + persetujuan.
     await isi(tester, 'Masukkan nomor rekening', '1234567890');
     await isi(tester, 'Masukkan nama pemilik rekening', 'Budi Teknisi');
-    await tester.tap(find.byType(CheckboxListTile));
+    // Ketuk kotak centangnya (teks persetujuan berisi tautan ke dialog).
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Registrasi'));
     await tester.pump();
     await tester.tap(find.text('Registrasi'));
     await tester.pump();
