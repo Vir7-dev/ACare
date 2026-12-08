@@ -46,8 +46,9 @@ void main() {
 
     expect(find.text('Detail Pesanan'), findsOneWidget);
     expect(find.text('Pengecekan Awal'), findsWidgets);
-    // Garis waktu memuat 4 langkah, termasuk Menunggu Pembayaran.
-    expect(find.text('Menunggu Pembayaran'), findsOneWidget);
+    // Belum ada biaya perbaikan: langkah bayar biaya perbaikan disembunyikan.
+    expect(find.text('Bayar Biaya Perbaikan'), findsNothing);
+    expect(find.text('Melakukan Perbaikan'), findsOneWidget);
     expect(find.text('Menunggu hasil pengecekan'), findsOneWidget);
     // Jam tahap dari server.
     expect(find.text('14.30'), findsOneWidget);
@@ -56,7 +57,7 @@ void main() {
     expect(find.text('Batalkan Pesanan'), findsNothing);
   });
 
-  testWidgets('Teknisi mengajukan biaya -> pelanggan setuju -> pelunasan', (
+  testWidgets('Teknisi mengajukan biaya -> setuju -> bayar dulu -> perbaikan', (
     tester,
   ) async {
     final p = await server().buatPesananUji();
@@ -74,18 +75,60 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Setuju'));
     await tester.pumpAndSettle();
-    expect(find.text('Rincian Biaya Perbaikan'), findsNothing);
-    expect(find.text('Melakukan Perbaikan'), findsWidgets);
     expect(
       (server().pesanan.last['biaya'] as Map)['status_biaya'],
       'disetujui',
     );
+    expect(server().pesanan.last['status'], 'menunggu_pembayaran');
 
-    // Teknisi selesai -> pelunasan sisa biaya perbaikan.
+    // Disetujui: halaman bayar biaya perbaikan langsung terbuka.
+    expect(find.text('Ringkasan Pesanan'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // Kembali ke detail: tagihan menunggu dibayar, perbaikan belum mulai.
+    expect(find.text('Rincian Biaya Perbaikan'), findsNothing);
+    expect(find.text('Sisa tagihan'), findsOneWidget);
+    expect(
+      find.textContaining('agar teknisi mulai memperbaiki'),
+      findsOneWidget,
+    );
+    expect(find.text('Bayar Biaya Perbaikan'), findsWidgets);
+    expect(find.text('Batalkan Biaya Perbaikan'), findsOneWidget);
+
+    // Dibayar -> teknisi memperbaiki; Selesaikan Order -> selesai.
+    server().lunasiBiaya(p.id!);
+    await periksa(tester);
+    expect(find.text('Batalkan Biaya Perbaikan'), findsNothing);
+    expect(find.text('Rp 135.000 • Lunas'), findsOneWidget);
     server().selesaiDikerjakan(p.id!);
     await periksa(tester);
-    expect(find.text('Sisa tagihan'), findsOneWidget);
-    expect(find.text('Bayar Pesanan'), findsOneWidget);
+    expect(find.text('Total dibayar'), findsOneWidget);
+  });
+
+  testWidgets('Biaya disetujui lalu dibatalkan -> lanjut biaya awal', (
+    tester,
+  ) async {
+    final p = await server().buatPesananUji(
+      status: 'menunggu_pembayaran',
+      biaya: {'Kompresor': 900000},
+    );
+    await buka(tester, DetailPesananPage(pesanan: p));
+
+    await tester.ensureVisible(find.text('Batalkan Biaya Perbaikan'));
+    await tester.pump();
+    await tester.tap(find.text('Batalkan Biaya Perbaikan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ya, Batalkan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ditolak'), findsOneWidget);
+    expect(find.text('Bayar Biaya Perbaikan'), findsNothing);
+    expect(server().pesanan.last['status'], 'dikerjakan');
+    expect(
+      ((server().pesanan.last['pembayaran'] as List).last as Map)['status'],
+      'kedaluwarsa',
+    );
   });
 
   testWidgets('Detail pesanan: tolak biaya perbaikan -> lanjut biaya awal', (
@@ -103,7 +146,7 @@ void main() {
 
     expect(find.text('Ditolak'), findsOneWidget);
     expect(find.text('Total dibayar'), findsOneWidget);
-    expect(find.text('Bayar Pesanan'), findsNothing);
+    expect(find.text('Bayar Biaya Perbaikan'), findsNothing);
     // Langkah perbaikan & pembayaran tidak ditampilkan lagi.
     expect(find.text('Melakukan Perbaikan'), findsNothing);
     expect((server().pesanan.last['biaya'] as Map)['status_biaya'], 'ditolak');
@@ -140,10 +183,10 @@ void main() {
     server().selesaiDikerjakan(p.id!);
     await periksa(tester);
     expect(find.text('Total dibayar'), findsOneWidget);
-    expect(find.text('Bayar Pesanan'), findsNothing);
+    expect(find.text('Bayar Biaya Perbaikan'), findsNothing);
   });
 
-  testWidgets('Menunggu pembayaran -> pelunasan non-tunai -> selesai', (
+  testWidgets('Bayar biaya perbaikan non-tunai -> teknisi memperbaiki', (
     tester,
   ) async {
     final p = await server().buatPesananUji(
@@ -152,9 +195,13 @@ void main() {
     );
     await buka(tester, DetailPesananPage(pesanan: p));
 
-    await tester.ensureVisible(find.text('Bayar Pesanan'));
+    final tombolBayar = find.widgetWithText(
+      FilledButton,
+      'Bayar Biaya Perbaikan',
+    );
+    await tester.ensureVisible(tombolBayar);
     await tester.pump();
-    await tester.tap(find.text('Bayar Pesanan'));
+    await tester.tap(tombolBayar);
     await tester.pumpAndSettle();
 
     expect(find.text('Ringkasan Pesanan'), findsOneWidget);
@@ -186,13 +233,15 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
 
-    // Kembali ke detail: pelunasan tercatat di server, pesanan selesai.
+    // Kembali ke detail: biaya perbaikan lunas, teknisi memperbaiki.
     expect(find.text('Detail Pesanan'), findsOneWidget);
     expect(find.text('Total dibayar'), findsOneWidget);
-    expect(server().pesanan.last['status'], 'selesai');
+    expect(server().pesanan.last['status'], 'dikerjakan');
   });
 
-  testWidgets('Pelunasan langsung dari halaman pembayaran', (tester) async {
+  testWidgets('Bayar biaya perbaikan langsung dari halaman pembayaran', (
+    tester,
+  ) async {
     final p = await server().buatPesananUji(
       status: 'menunggu_pembayaran',
       biaya: {'Filter': 20000},

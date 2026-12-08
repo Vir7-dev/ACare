@@ -180,18 +180,21 @@ class ServerPalsu {
     majukan(id, 'menunggu_persetujuan_biaya');
   }
 
-  /// Teknisi palsu selesai bekerja: pelunasan bila ada biaya disetujui.
-  void selesaiDikerjakan(int id) {
+  /// Pelanggan menyetujui biaya: seperti server, biaya perbaikan langsung
+  /// ditagih dan teknisi menunggu pembayaran sebelum memperbaiki.
+  void setujuiBiaya(int id) {
     final p = _p(id);
     final biaya = p['biaya'] as Map<String, dynamic>;
+    biaya['status_biaya'] = 'disetujui';
+    biaya['total'] = (biaya['rincian'] as List).fold<int>(
+      0,
+      (a, r) => a + (r['subtotal'] as int),
+    );
     final tambahan = (biaya['rincian'] as List)
-        .where(
-          (r) =>
-              r['jenis'] != 'layanan' && biaya['status_biaya'] == 'disetujui',
-        )
+        .where((r) => r['jenis'] != 'layanan')
         .fold<int>(0, (a, r) => a + (r['subtotal'] as int));
     if (tambahan <= 0) {
-      majukan(id, 'selesai');
+      majukan(id, 'dikerjakan');
       return;
     }
     (p['pembayaran'] as List).add({
@@ -201,8 +204,40 @@ class ServerPalsu {
       'jumlah': tambahan,
       'metode': null,
     });
+    biaya['batas_bayar'] = DateTime.now()
+        .add(const Duration(minutes: 15))
+        .toUtc()
+        .toIso8601String();
     majukan(id, 'menunggu_pembayaran');
   }
+
+  /// Biaya perbaikan tidak dibayar (dibatalkan pelanggan / lewat batas):
+  /// lanjut dengan biaya awal saja.
+  void batalBayarBiaya(int id) {
+    final p = _p(id);
+    final biaya = p['biaya'] as Map<String, dynamic>;
+    for (final b in (p['pembayaran'] as List).cast<Map<String, dynamic>>()) {
+      if (b['jenis'] == 'pelunasan' && b['status'] == 'menunggu') {
+        b['status'] = 'kedaluwarsa';
+      }
+    }
+    biaya['status_biaya'] = 'ditolak';
+    biaya['batas_bayar'] = null;
+    biaya['total'] = ((biaya['rincian'] as List).first as Map)['subtotal'];
+    majukan(id, 'dikerjakan');
+  }
+
+  /// Biaya perbaikan dibayar: teknisi mulai memperbaiki.
+  void lunasiBiaya(int id) {
+    final p = _p(id);
+    final bayar = (p['pembayaran'] as List)
+        .cast<Map<String, dynamic>>()
+        .lastWhere((b) => b['jenis'] == 'pelunasan');
+    _lunaskan(id, bayar, 'QRIS');
+  }
+
+  /// Teknisi palsu selesai bekerja: semua biaya sudah dibayar sebelumnya.
+  void selesaiDikerjakan(int id) => majukan(id, 'selesai');
 
   /// Pesanan Dina yang sudah dibayar dan diterima teknisi Andi, lalu
   /// dimajukan ke [status]. [biaya] diajukan teknisi (dan disetujui bila
@@ -239,17 +274,14 @@ class ServerPalsu {
     final id = p['id'] as int;
     majukan(id, 'pengecekan_awal');
     if (biaya != null) ajukanBiaya(id, biaya, catatan: 'Perlu diganti.');
-    if (['dikerjakan', 'menunggu_pembayaran', 'selesai'].contains(status)) {
+    if (['menunggu_pembayaran', 'dikerjakan', 'selesai'].contains(status)) {
       if (biaya != null) {
-        final b = p['biaya'] as Map<String, dynamic>;
-        b['status_biaya'] = 'disetujui';
-        b['total'] = (b['rincian'] as List).fold<int>(
-          0,
-          (a, r) => a + (r['subtotal'] as int),
-        );
+        setujuiBiaya(id);
+        if (status != 'menunggu_pembayaran') lunasiBiaya(id);
+      } else {
+        majukan(id, 'dikerjakan');
       }
-      majukan(id, 'dikerjakan');
-      if (status != 'dikerjakan') selesaiDikerjakan(id);
+      if (status == 'selesai') selesaiDikerjakan(id);
     } else if (status != 'pengecekan_awal' && biaya == null) {
       majukan(id, status);
     }
@@ -338,6 +370,7 @@ class ServerPalsu {
         'total': biaya['total'],
         'status_biaya': biaya['status_biaya'],
         'catatan': biaya['catatan_teknisi'],
+        'batas_bayar': biaya['batas_bayar'],
       },
       'foto': p['foto'] ?? [],
       'waktu': p['waktu'],
@@ -567,13 +600,12 @@ class ServerPalsu {
           p['status'] == 'menunggu_persetujuan_biaya' &&
           setujuiSetelahPeriksa != null &&
           ++_periksaBiaya >= setujuiSetelahPeriksa!) {
-        final b = p['biaya'] as Map<String, dynamic>;
-        b['status_biaya'] = 'disetujui';
-        b['total'] = (b['rincian'] as List).fold<int>(
-          0,
-          (a, r) => a + (r['subtotal'] as int),
-        );
-        majukan(p['id'] as int, 'dikerjakan');
+        setujuiBiaya(p['id'] as int);
+      } else if (p != null &&
+          p['status'] == 'menunggu_pembayaran' &&
+          setujuiSetelahPeriksa != null) {
+        // Pelanggan tiruan membayar pada pemeriksaan berikutnya.
+        lunasiBiaya(p['id'] as int);
       }
       return _json(200, {'data': p == null ? null : _jsonPekerjaan(p)});
     }
@@ -764,7 +796,10 @@ class ServerPalsu {
     bayar['status'] = 'berhasil';
     bayar['metode'] = metode;
     bayar['instruksi'] = null;
-    if (bayar['jenis'] == 'pelunasan') majukan(idPesanan, 'selesai');
+    if (bayar['jenis'] == 'pelunasan') {
+      (_p(idPesanan)['biaya'] as Map)['batas_bayar'] = null;
+      majukan(idPesanan, 'dikerjakan');
+    }
   }
 
   /// Jeda setiap respons, untuk menguji tampilan saat menunggu server.
@@ -1516,21 +1551,23 @@ class ServerPalsu {
 
       if (aksi == 'biaya') {
         final biaya = p['biaya'] as Map<String, dynamic>;
+        final setuju = isi['setuju'] == true;
+        if (p['status'] == 'menunggu_pembayaran' && !setuju) {
+          batalBayarBiaya(id);
+          return _json(200, {'data': p});
+        }
         if (p['status'] != 'menunggu_persetujuan_biaya') {
           return _json(409, {
             'message': 'Waktu persetujuan sudah habis, pesanan dilanjutkan dengan biaya awal saja.',
             'kode': 'tidak_ada_persetujuan',
           });
         }
-        final setuju = isi['setuju'] == true;
-        biaya['status_biaya'] = setuju ? 'disetujui' : 'ditolak';
         if (setuju) {
-          biaya['total'] = (biaya['rincian'] as List).fold<int>(
-            0,
-            (a, r) => a + (r['subtotal'] as int),
-          );
+          setujuiBiaya(id);
+        } else {
+          biaya['status_biaya'] = 'ditolak';
+          majukan(id, 'dikerjakan');
         }
-        majukan(id, 'dikerjakan');
       } else if (aksi == 'batal') {
         if (!['mencari_teknisi', ..._statusJadwal].contains(p['status'])) {
           return _json(422, {

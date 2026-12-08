@@ -9,13 +9,14 @@ import '../../services/order_service.dart';
 import '../../theme/app_colors.dart';
 import 'menunggu_pembayaran_page.dart';
 
-/// Pelunasan biaya perbaikan setelah pekerjaan selesai.
+/// Pembayaran biaya perbaikan setelah pelanggan menyetujuinya, sebelum
+/// teknisi memperbaiki.
 ///
 /// Biaya awal sudah dibayar saat memesan, jadi yang ditagih di sini hanya
 /// biaya perbaikan yang sudah disetujui pelanggan. Pembayaran non-tunai.
 /// Halaman ditutup dengan hasil `true` bila pembayaran berhasil.
 class PembayaranPage extends StatefulWidget {
-  /// Pesanan dari server yang menunggu pelunasan.
+  /// Pesanan dari server yang menunggu pembayaran biaya perbaikan.
   final PesananPelanggan pesanan;
 
   const PembayaranPage({super.key, required this.pesanan});
@@ -36,7 +37,9 @@ class _PembayaranPageState extends State<PembayaranPage> {
     final idPembayaran = p.idPembayaranPelunasan;
     if (p.id == null || idPembayaran == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Tagihan pelunasan tidak ditemukan')),
+        const SnackBar(
+          content: Text('Tagihan biaya perbaikan tidak ditemukan'),
+        ),
       );
       return;
     }
@@ -48,7 +51,7 @@ class _PembayaranPageState extends State<PembayaranPage> {
           idPembayaran: idPembayaran,
           metode: _metode,
           nominal: p.jumlahPelunasan,
-          keterangan: 'Pelunasan biaya perbaikan',
+          keterangan: 'Biaya perbaikan',
         ),
       ),
     );

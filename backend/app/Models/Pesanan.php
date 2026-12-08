@@ -71,6 +71,13 @@ class Pesanan extends Model
      */
     public const BATAS_PERSETUJUAN_MENIT = 5;
 
+    /**
+     * Batas pelanggan membayar biaya perbaikan yang disetujui. Teknisi
+     * menunggu di lokasi; bila lewat, biaya dianggap ditolak dan pekerjaan
+     * dilanjutkan dengan biaya awal saja. Sama dengan aplikasi mobile.
+     */
+    public const BATAS_BAYAR_BIAYA_MENIT = 15;
+
     /** Lama satu tawaran menunggu jawaban teknisi (sama dengan aplikasi). */
     public const BATAS_TAWARAN_DETIK = 30;
 
@@ -81,12 +88,12 @@ class Pesanan extends Model
 
     /**
      * Status ketika pesanan sedang dikerjakan teknisi (teknisi sibuk).
-     * Menunggu pelunasan tidak termasuk: pekerjaannya sudah selesai, jadi
-     * teknisi boleh offline atau menerima pesanan lain.
+     * Termasuk menunggu pembayaran biaya perbaikan: teknisi menunggu di
+     * lokasi sebelum memperbaiki.
      */
     public const STATUS_DIKERJAKAN_TEKNISI = [
         self::MENUJU_LOKASI, self::TIBA, self::PENGECEKAN_AWAL,
-        self::MENUNGGU_PERSETUJUAN_BIAYA, self::DIKERJAKAN,
+        self::MENUNGGU_PERSETUJUAN_BIAYA, self::MENUNGGU_PEMBAYARAN, self::DIKERJAKAN,
     ];
 
     /**
@@ -190,6 +197,19 @@ class Pesanan extends Model
         return $this->status_biaya === self::BIAYA_MENUNGGU
             && $this->batas_persetujuan_biaya !== null
             && $this->batas_persetujuan_biaya->isPast();
+    }
+
+    /** Batas bayar biaya perbaikan (null bila tidak sedang menunggu pembayaran). */
+    public function batasBayarBiaya(): ?Carbon
+    {
+        return $this->status_pesanan === self::MENUNGGU_PEMBAYARAN && $this->menunggu_pembayaran_pada
+            ? $this->menunggu_pembayaran_pada->copy()->addMinutes(self::BATAS_BAYAR_BIAYA_MENIT)
+            : null;
+    }
+
+    public function batasBayarBiayaLewat(): bool
+    {
+        return $this->batasBayarBiaya()?->isPast() ?? false;
     }
 
     /**

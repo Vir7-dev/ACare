@@ -27,7 +27,8 @@ class Tagihan {
 
   int get totalKomponen => komponen.fold(0, (a, k) => a + k.harga);
 
-  /// Yang dibayar saat pelunasan (biaya awal sudah dibayar di muka).
+  /// Biaya perbaikan yang dibayar setelah disetujui (biaya awal sudah
+  /// dibayar saat memesan).
   int get sisaTagihan => totalKomponen;
 
   int get total => pemeriksaan + totalKomponen;
@@ -49,3 +50,8 @@ const tagihanDummy = Tagihan(
 /// biaya dianggap ditolak dan pesanan selesai dengan biaya awal saja.
 /// Harus sama dengan Pesanan::BATAS_PERSETUJUAN_MENIT di backend.
 const batasPersetujuanBiaya = Duration(minutes: 5);
+
+/// Batas waktu pelanggan membayar biaya perbaikan yang disetujui. Bila
+/// lewat, teknisi melanjutkan dengan biaya awal saja.
+/// Harus sama dengan Pesanan::BATAS_BAYAR_BIAYA_MENIT di backend.
+const batasBayarBiaya = Duration(minutes: 15);

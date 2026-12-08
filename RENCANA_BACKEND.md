@@ -42,6 +42,7 @@ FCM, dompet dan pencairan teknisi, panel Admin.
 | 12 | Daftar unit AC | Maks. 5 unit per pesanan, tiap unit jenis/PK/merek sendiri (kolom JSON; kolom lama = unit pertama) | **100%** (backend + mobile + Admin) |
 | 13 | Kunci data profil | Email terkunci; nama teknisi terkunci; ganti rekening teknisi wajib kata sandi; ikon gembok | **100%** |
 | 14 | Panduan awal & FAQ | Onboarding 3 layar (sekali, bisa dilewati), FAQ pelanggan/teknisi dengan pencarian di Pusat Bantuan | **100%** (mobile) |
+| 15 | Bayar biaya perbaikan saat disetujui | Setuju → bayar (maks. 15 menit, bisa dibatalkan) → teknisi memperbaiki → selesai; tidak ada tagihan setelah pekerjaan | **100%** (backend + mobile) |
 
 ## Selesai (3 Des 2026)
 
@@ -68,7 +69,9 @@ FCM, dompet dan pencairan teknisi, panel Admin.
 - Saat pelanggan ganti metode bayar, kode VA/QR lama masih bisa dibayar
   (webhook tetap dikenali lewat `reference_id`).
 - Berkas tidak terpakai: `mobile/lib/pages/pelanggan/daftar_pelanggan_page.dart`.
-- Teknisi tidak dianggap sibuk selama pesanan menunggu pelunasan
-  (`Pesanan::STATUS_DIKERJAKAN_TEKNISI`): boleh offline/terima pesanan lain.
+- Biaya perbaikan dibayar saat disetujui (disepakati 6 Des 2026, berbeda
+  dari SKPPL F009/UC-11/UC-14/UC-23 dan definisi Pelunasan di 1.3 yang
+  menagih setelah pekerjaan selesai; SKPPL perlu direvisi). Teknisi tetap
+  sibuk selama menunggu pembayaran (maks. 15 menit).
 - `FIREBASE_CREDENTIALS` di `backend/.env.example` terisi; pastikan bukan
   kunci asli.

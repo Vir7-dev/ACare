@@ -22,9 +22,12 @@ import '../../widgets/indikator_tombol.dart';
 ///
 /// Alur status:
 /// Pengecekan Awal -> Menunggu Persetujuan Biaya (pelanggan Setuju/Tolak)
-/// -> Melakukan Perbaikan -> Menunggu Pembayaran (pelunasan) -> Selesai.
-/// Bila tidak ada biaya perbaikan, tahap persetujuan dan pelunasan dilewati.
-/// Menolak biaya perbaikan langsung menyelesaikan pesanan dengan biaya awal.
+/// -> Bayar Biaya Perbaikan -> Melakukan Perbaikan -> Selesai.
+/// Hanya ada dua pembayaran: biaya awal saat memesan dan biaya perbaikan
+/// saat disetujui (sebelum teknisi memperbaiki). Bila tidak ada biaya
+/// perbaikan, tahap persetujuan dan pembayaran dilewati. Menolak, tidak
+/// membayar dalam [batasBayarBiaya], atau membatalkan pembayaran = teknisi
+/// merampungkan pesanan dengan biaya awal saja.
 ///
 /// Pesanan tidak bisa dibatalkan di sini karena teknisi sudah ditemukan.
 ///
@@ -127,7 +130,12 @@ class _DetailPesananPageState extends State<DetailPesananPage> {
         _p,
         setuju: setuju,
       );
-      if (mounted) setState(() => _p = hasil);
+      if (!mounted) return;
+      setState(() => _p = hasil);
+      // Disetujui: langsung ke halaman bayar biaya perbaikan.
+      if (setuju && _status == StatusLayanan.menungguPembayaran) {
+        unawaited(_bayar());
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       _pesan(e.pesan);
@@ -161,6 +169,32 @@ class _DetailPesananPageState extends State<DetailPesananPage> {
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('Ya, Tolak'),
+          ),
+        ],
+      ),
+    );
+    if (ya != true || !mounted) return;
+    await _tanggapi(setuju: false);
+  }
+
+  /// Batal membayar biaya perbaikan yang sudah disetujui.
+  Future<void> _batalBayar() async {
+    final ya = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Batalkan biaya perbaikan?'),
+        content: const Text(
+          'Tagihan biaya perbaikan dibatalkan dan teknisi tidak melakukan '
+          'perbaikan tambahan. Pesanan selesai dengan biaya awal saja.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Kembali'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Ya, Batalkan'),
           ),
         ],
       ),
@@ -232,9 +266,7 @@ class _DetailPesananPageState extends State<DetailPesananPage> {
             child: Column(
               children: [
                 for (var i = 0; i < _daftarTampil.length; i++)
-                  if (!_biayaDitolak ||
-                      _daftarTampil[i] == StatusLayanan.pengecekanAwal ||
-                      _daftarTampil[i] == StatusLayanan.selesai)
+                  if (_langkahTampil(_daftarTampil[i]))
                     _LangkahStatus(
                       label: _daftarTampil[i].label,
                       ikon: _ikonLangkah[_daftarTampil[i]]!,
@@ -272,13 +304,26 @@ class _DetailPesananPageState extends State<DetailPesananPage> {
           if (_status == StatusLayanan.menungguPembayaran)
             Padding(
               padding: const EdgeInsets.fromLTRB(0, 16, 0, 24),
-              child: _TombolAksi(
-                label: 'Bayar Pesanan',
-                ikon: Icons.check,
-                warna: AppColors.biru,
-                aktif: true,
-                utama: true,
-                onTap: _bayar,
+              child: Column(
+                children: [
+                  _TombolAksi(
+                    label: 'Bayar Biaya Perbaikan',
+                    ikon: Icons.check,
+                    warna: AppColors.biru,
+                    aktif: !_memproses,
+                    utama: true,
+                    onTap: _bayar,
+                  ),
+                  const SizedBox(height: 8),
+                  _TombolAksi(
+                    label: 'Batalkan Biaya Perbaikan',
+                    ikon: Icons.close,
+                    warna: AppColors.merah,
+                    aktif: !_memproses,
+                    memproses: _jawaban == false,
+                    onTap: _batalBayar,
+                  ),
+                ],
               ),
             )
           else
@@ -287,6 +332,15 @@ class _DetailPesananPageState extends State<DetailPesananPage> {
       ),
     );
   }
+
+  /// Langkah garis waktu yang ditampilkan. Bayar biaya perbaikan hanya
+  /// bila ada biaya perbaikan; biaya ditolak = hanya pengecekan & selesai.
+  bool _langkahTampil(StatusLayanan s) => switch (s) {
+    StatusLayanan.pengecekanAwal || StatusLayanan.selesai => true,
+    StatusLayanan.menungguPembayaran =>
+      !_biayaDitolak && _tagihan.adaBiayaPerbaikan,
+    _ => !_biayaDitolak,
+  };
 
   /// Bagian biaya perbaikan di kartu pembayaran, menyesuaikan status.
   List<Widget> _rincianPerbaikan() {
@@ -329,21 +383,19 @@ class _DetailPesananPageState extends State<DetailPesananPage> {
             kecil: true,
           ),
         ];
-      case StatusLayanan.melakukanPerbaikan:
-        return [
-          _Baris('Biaya perbaikan', rupiah(t.totalKomponen)),
-          const SizedBox(height: 6),
-          const _Baris('Dibayar setelah perbaikan selesai', '', kecil: true),
-        ];
       case StatusLayanan.menungguPembayaran:
+      case StatusLayanan.melakukanPerbaikan:
       case StatusLayanan.selesai:
-        final lunas = _status == StatusLayanan.selesai;
+        final lunas = _status != StatusLayanan.menungguPembayaran;
+        final batas = _p.batasBayarBiaya;
         return [
           InkWell(
             onTap: () => setState(() => _komponenTerbuka = !_komponenTerbuka),
             child: _Baris(
               'Biaya perbaikan',
-              rupiah(t.totalKomponen),
+              lunas
+                  ? '${rupiah(t.totalKomponen)} • Lunas'
+                  : rupiah(t.totalKomponen),
               tambahan: Icon(
                 _komponenTerbuka
                     ? Icons.keyboard_arrow_up
@@ -358,6 +410,18 @@ class _DetailPesananPageState extends State<DetailPesananPage> {
                 padding: const EdgeInsets.only(top: 6, left: 8),
                 child: _Baris(k.nama, rupiah(k.harga), kecil: true),
               ),
+          if (!lunas) ...[
+            const SizedBox(height: 6),
+            _Baris(
+              batas == null
+                  ? 'Bayar dalam ${batasBayarBiaya.inMinutes} menit agar '
+                        'teknisi mulai memperbaiki'
+                  : 'Bayar sebelum ${DateFormat('HH.mm').format(batas)} '
+                        'agar teknisi mulai memperbaiki',
+              '',
+              kecil: true,
+            ),
+          ],
           const SizedBox(height: 14),
           lunas
               ? _Baris('Total dibayar', rupiah(t.total), tebal: true)
@@ -417,7 +481,7 @@ class _KartuPersetujuanBiaya extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             'Teknisi menemukan perbaikan tambahan setelah pengecekan. '
-            'Perbaikan dimulai setelah kamu setuju.',
+            'Perbaikan dimulai setelah kamu setuju dan membayar.',
             style: GoogleFonts.plusJakartaSans(
               fontSize: 11,
               color: Colors.black54,
@@ -448,7 +512,9 @@ class _KartuPersetujuanBiaya extends StatelessWidget {
           ],
           const SizedBox(height: 6),
           Text(
-            'Jika ditolak atau tidak ditanggapi dalam '
+            'Jika setuju, bayar biaya perbaikan dalam '
+            '${batasBayarBiaya.inMinutes} menit; teknisi memperbaiki setelah '
+            'pembayaran diterima. Jika ditolak atau tidak ditanggapi dalam '
             '${batasPersetujuanBiaya.inMinutes} menit, pesanan selesai '
             'dengan biaya awal saja.',
             style: GoogleFonts.plusJakartaSans(

@@ -129,10 +129,14 @@ class PesananPelanggan {
   final String? statusBiaya;
   final String catatanBiaya;
 
-  /// Tagihan pelunasan biaya perbaikan (bila ada).
+  /// Tagihan biaya perbaikan yang disetujui (bila ada). Dibayar sebelum
+  /// teknisi memperbaiki.
   final int? idPembayaranPelunasan;
   final String? statusPelunasan;
   final int jumlahPelunasan;
+
+  /// Batas bayar biaya perbaikan (saat `menunggu_pembayaran`).
+  final DateTime? batasBayarBiaya;
 
   /// Waktu tiap tahap dari server: `pengecekan`, `dikerjakan`,
   /// `menunggu_pembayaran`, `selesai`, dst.
@@ -183,6 +187,7 @@ class PesananPelanggan {
     this.idPembayaranPelunasan,
     this.statusPelunasan,
     this.jumlahPelunasan = 0,
+    this.batasBayarBiaya,
     this.waktu = const {},
   });
 
@@ -266,6 +271,7 @@ class PesananPelanggan {
       idPembayaranPelunasan: pelunasan?['id'] as int?,
       statusPelunasan: pelunasan?['status'] as String?,
       jumlahPelunasan: (pelunasan?['jumlah'] as num?)?.toInt() ?? 0,
+      batasBayarBiaya: _waktu(biaya['batas_bayar']),
       waktu: {
         for (final e in waktuJson.entries)
           if (e.value is String && DateTime.tryParse(e.value as String) != null)
@@ -291,7 +297,7 @@ class PesananPelanggan {
     namaLayanan: layanan.nama,
     detailUnit: ringkasanUnit,
     namaTeknisi: namaTeknisi ?? '-',
-    totalBiaya: biayaAwal + jumlahPelunasan,
+    totalBiaya: biayaAwal + (biayaPerbaikanLunas ? jumlahPelunasan : 0),
     status: StatusPesanan.selesai,
     idLokasi: idLokasi,
     jenisAc: jenisAc.name,
@@ -330,6 +336,9 @@ class PesananPelanggan {
   );
 
   bool get biayaDitolak => statusBiaya == 'ditolak';
+
+  /// Biaya perbaikan yang disetujui sudah dibayar.
+  bool get biayaPerbaikanLunas => statusPelunasan == 'berhasil';
 
   /// Tahap pada garis waktu detail pesanan.
   StatusLayanan get statusLayanan => switch (statusServer) {
@@ -432,6 +441,7 @@ class PesananPelanggan {
       idPembayaranPelunasan: idPembayaranPelunasan,
       statusPelunasan: statusPelunasan,
       jumlahPelunasan: jumlahPelunasan,
+      batasBayarBiaya: batasBayarBiaya,
       waktu: waktu,
       fotoKondisi: fotoKondisi,
       idFotoKondisi: idFotoKondisi,
@@ -757,6 +767,8 @@ class OrderService {
 
   /// Pelanggan menyetujui atau menolak rincian biaya perbaikan. Melempar
   /// [ApiException] bila ditolak server (misal waktu persetujuan habis).
+  /// Saat menunggu pembayaran biaya perbaikan, `setuju: false` membatalkan
+  /// tagihannya (pekerjaan lanjut dengan biaya awal saja).
   Future<PesananPelanggan> tanggapiBiaya(
     PesananPelanggan p, {
     required bool setuju,

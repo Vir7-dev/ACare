@@ -38,13 +38,13 @@ API dan panel Admin untuk aplikasi pemesanan servis AC ACare.
 | `GET/POST /api/alamat`, `PUT/DELETE /api/alamat/{id}` | Alamat tersimpan pelanggan; ubah alamat yang sudah dipakai pesanan = baris baru (id baru), yang lama di-soft-delete |
 | `GET/POST /api/pesanan`, `GET /api/pesanan/{id}` | Pesanan pelanggan; `?status=aktif\|terjadwal\|selesai\|dibatalkan`. Unit AC: `unit[]` (1–5, tiap unit `jenis_ac`, `pk`, `merek` opsional; disimpan di `pesanan.unit_ac`, kolom `jenis_ac/pk/merek` = unit pertama) atau format lama `jumlah_unit` + `jenis_ac/pk/merek`; respons selalu memuat `unit`. Dengan `id_pesanan_asal` (pesanan `selesai` miliknya) = jadwal ulang ke teknisi yang sama (`App\Services\JadwalServis`): besok s.d. 30 hari, 08.00–20.00 WIB (`jadwal_tidak_valid`), bentrok → 409 `bentrok_jadwal`; tanpa itu = pesan sekarang (`jadwal_service` = sekarang). Data `jenis` dan blok `jadwal` |
 | `POST /api/pesanan/{id}/batal` | Saat `mencari_teknisi`, `menunggu_konfirmasi`, atau `terjadwal` (teknisi diberi notifikasi `jadwal_batal`); tagihan belum dibayar → `kedaluwarsa`, sudah dibayar → `tertahan` |
-| `POST /api/pesanan/{id}/biaya` | Pelanggan `setuju` true/false atas rincian biaya teknisi |
+| `POST /api/pesanan/{id}/biaya` | Pelanggan `setuju` true/false atas rincian biaya teknisi. Setuju → `menunggu_pembayaran` + tagihan `pelunasan` (biaya perbaikan), batas bayar 15 menit (`biaya.batas_bayar`). Saat `menunggu_pembayaran`, `setuju=false` membatalkan tagihan itu (lanjut biaya awal) |
 | `POST /api/pesanan/{id}/pembayaran/{idPembayaran}/bayar` | `metode` = channel Xendit (`QRIS`, `BNI\|BRI\|MANDIRI_VIRTUAL_ACCOUNT`, `DANA`, `SHOPEEPAY`) → `pembayaran[].instruksi` berisi kode QR / nomor VA / tautan e-wallet (berlaku 30 menit); 503 `pembayaran_belum_siap` bila kunci kosong, 502 `xendit_gagal` |
 | `POST /api/pesanan/{id}/pembayaran/{idPembayaran}/simulasi-lunas` | Hanya env `local`/`testing`: tagihan sudah dibuat di Xendit → minta Xendit simulasi bayar; belum → langsung lunas |
 | `POST /api/xendit/webhook` | Dari Xendit, wajib header `x-callback-token` = `XENDIT_WEBHOOK_TOKEN`; hanya `payment.capture` SUCCEEDED yang diproses |
 | `POST /api/pesanan/{id}/foto-kondisi` | Pelanggan, multipart `foto` (jpg/png ≤ 5 MB), maks. 3 per pesanan (`foto_kondisi_penuh`), ditolak setelah pesanan selesai/batal (`pesanan_berakhir`); tampil di `foto_kondisi` pesanan dan `foto` (tahap `kondisi`) di tawaran/pekerjaan teknisi |
 | `GET /api/pesanan/{id}/foto/{idFoto}` | Foto (disk privat), untuk pelanggan pemilik & teknisinya; teknisi yang sedang ditawari boleh membuka foto `kondisi` |
-| `GET/POST /api/pesanan/{id}/pesan` | Chat pelanggan ↔ teknisi pesanan itu (lainnya 404). `GET ?setelah={idPesan}` hanya pesan lebih baru + `bisa_kirim`; pesan lawan ditandai dibaca. `POST isi` (≤ 1000) hanya saat teknisi menuju lokasi s.d. menunggu pelunasan (`chat_ditutup`), lawan bicara diberi notifikasi `pesan` |
+| `GET/POST /api/pesanan/{id}/pesan` | Chat pelanggan ↔ teknisi pesanan itu (lainnya 404). `GET ?setelah={idPesan}` hanya pesan lebih baru + `bisa_kirim`; pesan lawan ditandai dibaca. `POST isi` (≤ 1000) hanya saat teknisi menuju lokasi s.d. dikerjakan (`chat_ditutup`), lawan bicara diberi notifikasi `pesan` |
 | `POST /api/pesanan/{id}/ulasan` | Pelanggan, pesanan `selesai` (`pesanan_belum_selesai`), sekali (`sudah_diulas`): `rating` 1–5, `ulasan` ≤ 500, `tag[]`; teknisi diberi notifikasi `ulasan_baru`; tampil di `ulasan` pesanan dan rating riwayat teknisi (kecuali disembunyikan Admin) |
 | `POST /api/pesanan/{id}/refund` | Pelanggan, pesanan `dibatalkan` dengan pembayaran `tertahan` (`tidak_bisa_refund`): `nama_bank`, `no_rekening` (angka 5–30), `atas_nama`; satu pengajuan aktif (`refund_sudah_diajukan`, boleh ulang setelah ditolak); status di `refund` pesanan |
 | `GET/POST /api/pengaduan` | Pelanggan & teknisi: riwayat pengaduan sendiri; kirim `jenis_pengaduan`, `deskripsi` ≤ 1000, `id_pesanan` opsional (harus miliknya), `bukti[]` maks. 3 jpg/png ≤ 5 MB (disk privat `pengaduan/{id}`) |
@@ -75,8 +75,12 @@ API dan panel Admin untuk aplikasi pemesanan servis AC ACare.
   ditawarkan ke teknisi terdekat (terverifikasi, online, lokasi < 30 menit,
   radius 20 km, tidak sibuk) lewat `id_teknisi_ditawari` → terima mengisi
   `id_teknisi`. 15 menit tanpa teknisi → batal otomatis, dana `tertahan`.
-  Biaya ditolak/lewat 5 menit → lanjut dengan biaya awal. Selesai: sisa
-  tagihan → pembayaran `pelunasan`; lunas → `selesai` + baris `pendapatan`.
+  Biaya ditolak/lewat 5 menit → lanjut dengan biaya awal. Biaya disetujui →
+  `menunggu_pembayaran` (teknisi tetap sibuk di lokasi) → lunas →
+  `dikerjakan`; tidak dibayar 15 menit atau dibatalkan pelanggan → tagihan
+  `kedaluwarsa`, biaya `ditolak`, lanjut dengan biaya awal (dibayar
+  terlambat → `tertahan`). Selesai dikerjakan → langsung `selesai` + baris
+  `pendapatan` (tidak ada tagihan setelah pekerjaan).
 - Pembayaran lewat Xendit Payment Request API v3 (`App\Services\Xendit`,
   `api-version: 2024-11-11`). `reference_id` = `pembayaran-{id}`, jadi
   webhook dari payment request lama (pelanggan ganti metode) tetap dikenali.
@@ -126,12 +130,14 @@ API dan panel Admin untuk aplikasi pemesanan servis AC ACare.
   cadangan (+60 menit perjalanan untuk pesan sekarang), untuk pelanggan dan
   teknisi. Pengingat `pengingat_jadwal` H-1 dan 1 jam sebelum.
 - Pembayaran 2 tahap lewat Xendit: biaya awal sebelum mencari teknisi,
-  pelunasan biaya perbaikan setelah pekerjaan selesai.
+  biaya perbaikan saat disetujui pelanggan (sebelum teknisi memperbaiki,
+  `Pesanan::BATAS_BAYAR_BIAYA_MENIT` = 15). Jenis di database tetap
+  `pelunasan`.
 - Biaya perbaikan dari teknisi hanya ditagih bila `status_biaya`
   disetujui pelanggan. Pelanggan punya waktu 5 menit
   (`Pesanan::BATAS_PERSETUJUAN_MENIT`); lewat dari itu dianggap ditolak.
 - Pelanggan bisa membatalkan saat `mencari_teknisi` atau jadwal yang belum dimulai.
 - Komisi platform per layanan (`layanan.persentase_platform`, bawaan 10%),
-  dicatat di `pendapatan` setelah pelunasan. Pencairan minimal Rp50.000.
+  dicatat di `pendapatan` saat pesanan selesai. Pencairan minimal Rp50.000.
 - Akun admin, pelanggan, dan teknisi contoh ada di `PenggunaSeeder`
   (kata sandi `password`).

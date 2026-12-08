@@ -20,7 +20,7 @@ Artisan::command('pesanan:proses', function (AlurPesanan $alur) {
     Pesanan::query()
         ->where(fn ($q) => $q
             ->where(fn ($q) => $q->where('status_pesanan', Pesanan::MENCARI_TEKNISI)->whereNotNull('pencarian_dimulai_pada'))
-            ->orWhere('status_pesanan', Pesanan::MENUNGGU_PERSETUJUAN_BIAYA)
+            ->orWhereIn('status_pesanan', [Pesanan::MENUNGGU_PERSETUJUAN_BIAYA, Pesanan::MENUNGGU_PEMBAYARAN])
             // Pesanan terjadwal: batas konfirmasi/bayar, pengingat H-1 dan 1 jam.
             ->orWhereIn('status_pesanan', Pesanan::STATUS_JADWAL))
         ->each(function (Pesanan $p) use ($alur, &$jumlah) {
@@ -28,6 +28,6 @@ Artisan::command('pesanan:proses', function (AlurPesanan $alur) {
             $jumlah++;
         });
     $this->info("Diperiksa: {$jumlah} pesanan.");
-})->purpose('Proses batas waktu tawaran, persetujuan biaya, pencarian teknisi, dan jadwal');
+})->purpose('Proses batas waktu tawaran, persetujuan dan pembayaran biaya, pencarian teknisi, dan jadwal');
 
 Schedule::command('pesanan:proses')->everyMinute()->withoutOverlapping();

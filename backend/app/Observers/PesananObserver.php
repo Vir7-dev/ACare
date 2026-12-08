@@ -43,16 +43,9 @@ class PesananObserver
                 "{$teknisi} sudah sampai di lokasi."),
             Pesanan::MENUNGGU_PERSETUJUAN_BIAYA => $this->kePelanggan($p, 'persetujuan_biaya', 'Rincian biaya perlu persetujuan',
                 'Tanggapi rincian biaya perbaikan dalam '.Pesanan::BATAS_PERSETUJUAN_MENIT.' menit.'),
-            Pesanan::DIKERJAKAN => $sebelum === Pesanan::MENUNGGU_PERSETUJUAN_BIAYA
-                ? $this->keTeknisi($p, 'biaya_ditanggapi',
-                    $p->status_biaya === Pesanan::BIAYA_DISETUJUI ? 'Biaya disetujui' : 'Biaya tidak disetujui',
-                    $p->status_biaya === Pesanan::BIAYA_DISETUJUI
-                        ? 'Pelanggan menyetujui rincian biaya. Lanjutkan perbaikan.'
-                        : 'Lanjutkan pekerjaan dengan biaya awal saja.')
-                : null,
-            Pesanan::MENUNGGU_PEMBAYARAN => $this->kePelanggan($p, 'pelunasan', 'Pekerjaan selesai',
-                'Lunasi biaya perbaikan untuk menyelesaikan pesanan.'),
-            Pesanan::SELESAI => $this->selesai($p, $sebelum),
+            Pesanan::DIKERJAKAN => $this->dikerjakan($p, $sebelum),
+            Pesanan::MENUNGGU_PEMBAYARAN => $this->menungguPembayaran($p),
+            Pesanan::SELESAI => $this->selesai($p),
             Pesanan::DIBATALKAN => $p->alasan_pembatalan === Pesanan::ALASAN_TANPA_TEKNISI
                 ? $this->kePelanggan($p, 'tanpa_teknisi', 'Belum ada teknisi tersedia',
                     'Pesanan dibatalkan otomatis. Dana kamu ditahan dan bisa diajukan refund.')
@@ -61,14 +54,40 @@ class PesananObserver
         };
     }
 
-    private function selesai(Pesanan $p, ?string $sebelum): void
+    /** Biaya disetujui: pelanggan diminta membayar, teknisi menunggu. */
+    private function menungguPembayaran(Pesanan $p): void
+    {
+        $this->kePelanggan($p, 'pelunasan', 'Bayar biaya perbaikan',
+            'Bayar dalam '.Pesanan::BATAS_BAYAR_BIAYA_MENIT.' menit agar teknisi bisa mulai memperbaiki.');
+        $this->keTeknisi($p, 'biaya_ditanggapi', 'Biaya disetujui',
+            'Pelanggan menyetujui rincian biaya. Tunggu pembayaran sebelum memperbaiki.');
+    }
+
+    private function dikerjakan(Pesanan $p, ?string $sebelum): void
+    {
+        if ($sebelum === Pesanan::MENUNGGU_PERSETUJUAN_BIAYA) {
+            // Ditolak pelanggan atau tidak ditanggapi 5 menit.
+            $this->keTeknisi($p, 'biaya_ditanggapi', 'Biaya tidak disetujui',
+                'Lanjutkan pekerjaan dengan biaya awal saja.');
+        } elseif ($sebelum === Pesanan::MENUNGGU_PEMBAYARAN) {
+            if ($p->status_biaya === Pesanan::BIAYA_DISETUJUI) {
+                $this->keTeknisi($p, 'pelunasan_diterima', 'Biaya perbaikan dibayar',
+                    'Pelanggan sudah membayar. Lanjutkan perbaikan.');
+                $this->kePelanggan($p, 'pembayaran_berhasil', 'Pembayaran diterima',
+                    'Terima kasih! Teknisi mulai memperbaiki AC-mu.');
+            } else {
+                $this->keTeknisi($p, 'biaya_ditanggapi', 'Biaya perbaikan tidak dibayar',
+                    'Lanjutkan pekerjaan dengan biaya awal saja.');
+                $this->kePelanggan($p, 'pelunasan_batal', 'Biaya perbaikan dibatalkan',
+                    'Teknisi melanjutkan pekerjaan dengan biaya awal saja.');
+            }
+        }
+    }
+
+    private function selesai(Pesanan $p): void
     {
         $this->kePelanggan($p, 'selesai', 'Pesanan selesai', 'Terima kasih! Beri ulasan untuk teknisimu.');
-        if ($sebelum === Pesanan::MENUNGGU_PEMBAYARAN) {
-            $this->keTeknisi($p, 'pelunasan_diterima', 'Pelunasan diterima', 'Pendapatan pesanan '.$p->kode.' sudah masuk dompet.');
-        } else {
-            $this->keTeknisi($p, 'pesanan_selesai', 'Pesanan selesai', 'Pendapatan pesanan '.$p->kode.' sudah masuk dompet.');
-        }
+        $this->keTeknisi($p, 'pesanan_selesai', 'Pesanan selesai', 'Pendapatan pesanan '.$p->kode.' sudah masuk dompet.');
     }
 
     private function kePelanggan(Pesanan $p, string $tipe, string $judul, string $isi): void

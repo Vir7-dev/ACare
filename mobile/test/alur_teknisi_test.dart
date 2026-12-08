@@ -186,10 +186,16 @@ void main() {
     expect(p['status'], 'menunggu_persetujuan_biaya');
 
     // Pelanggan (tiruan di server) menyetujui; teknisi melihatnya lewat
-    // pemeriksaan berkala.
+    // pemeriksaan berkala dan menunggu pembayaran sebelum memperbaiki.
     await periksa(tester);
     await periksa(tester);
-    expect(find.text('Disetujui pelanggan'), findsOneWidget);
+    expect(find.text('Disetujui, menunggu pembayaran'), findsOneWidget);
+    expect(find.text('Menunggu pembayaran pelanggan...'), findsOneWidget);
+    expect(find.text('Selesai & Upload Bukti Kerja'), findsNothing);
+
+    // Pelanggan membayar -> perbaikan boleh dimulai.
+    await periksa(tester);
+    expect(find.text('Disetujui dan sudah dibayar'), findsOneWidget);
     await tester.tap(find.text('Selesai & Upload Bukti Kerja'));
     await tester.pumpAndSettle();
 
@@ -216,21 +222,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('masuk ke dompet'), findsOneWidget);
-    // Pekerjaan lepas dari teknisi (atau tinggal menunggu pembayaran
-    // pelanggan bila pemeriksaan berkala sempat memuatnya lagi).
-    expect(
-      layanan.pekerjaan.value?.tahap ?? TahapPekerjaan.selesai,
-      TahapPekerjaan.selesai,
-    );
-    // Biaya disetujui: pelanggan diminta melunasi sisa tagihan; pendapatan
-    // baru dicatat setelah lunas.
+    // Semua biaya sudah dibayar sebelum perbaikan: pesanan langsung
+    // selesai dan pendapatan tercatat.
+    expect(layanan.pekerjaan.value, isNull);
     expect(
       server().pesanan.firstWhere((x) => x['id'] == id)['status'],
-      'menunggu_pembayaran',
+      'selesai',
     );
-    expect(layanan.pendapatanHariIni, pendapatanAwal);
-
-    server().majukan(id, 'selesai');
     await layanan.muatDompet();
     expect(layanan.pendapatanHariIni, pendapatanAwal + 333000);
     expect(layanan.riwayat.value.first.kode, p['kode']);

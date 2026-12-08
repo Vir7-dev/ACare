@@ -72,11 +72,21 @@ class PesananController extends Controller
         return new PesananResource($pesanan->refresh()->load(self::RELASI));
     }
 
-    /** Pelanggan menyetujui atau menolak rincian biaya perbaikan dari teknisi. */
+    /**
+     * Pelanggan menyetujui atau menolak rincian biaya perbaikan dari teknisi.
+     * Setelah disetujui (menunggu pembayaran), `setuju=false` membatalkan
+     * tagihan biaya perbaikan: pekerjaan lanjut dengan biaya awal saja.
+     */
     public function biaya(Request $request, int $id): JsonResponse|PesananResource
     {
         $request->validate(['setuju' => ['required', 'boolean']], ['required' => 'Pilih setuju atau tolak.']);
         $pesanan = $this->alur->perbarui($this->milik($request, $id));
+
+        if ($pesanan->status_pesanan === Pesanan::MENUNGGU_PEMBAYARAN && ! $request->boolean('setuju')) {
+            $this->alur->batalBayarBiaya($pesanan);
+
+            return new PesananResource($pesanan->refresh()->load(self::RELASI));
+        }
 
         if ($pesanan->status_pesanan !== Pesanan::MENUNGGU_PERSETUJUAN_BIAYA
             || $pesanan->status_biaya !== Pesanan::BIAYA_MENUNGGU) {

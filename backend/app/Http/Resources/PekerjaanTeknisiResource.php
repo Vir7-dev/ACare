@@ -87,6 +87,8 @@ class PekerjaanTeknisiResource extends JsonResource
                 'status_biaya' => $this->status_biaya,
                 'catatan' => $this->catatan_biaya,
                 'batas_persetujuan' => $this->batas_persetujuan_biaya?->toIso8601String(),
+                // Batas bayar biaya perbaikan yang disetujui (status menunggu_pembayaran).
+                'batas_bayar' => $this->batasBayarBiaya()?->toIso8601String(),
             ],
             'foto' => $this->fotoBukti->map(fn (FotoBuktiPengerjaan $f) => [
                 'id' => $f->id_foto,

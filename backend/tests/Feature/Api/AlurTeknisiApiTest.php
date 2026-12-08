@@ -8,6 +8,7 @@ use App\Models\Pembayaran;
 use App\Models\Pendapatan;
 use App\Models\Pengguna;
 use App\Models\Pesanan;
+use App\Services\AlurPesanan;
 use Database\Seeders\LayananSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -437,7 +438,7 @@ class AlurTeknisiApiTest extends TestCase
 
     // ---------- Pekerjaan ----------
 
-    public function test_alur_lengkap_dengan_biaya_tambahan_disetujui_dan_pelunasan(): void
+    public function test_alur_lengkap_biaya_perbaikan_dibayar_saat_disetujui(): void
     {
         $a = $this->teknisi('andi', 1.135, 104.045);
         $id = $this->pesanDanBayar();
@@ -461,28 +462,30 @@ class AlurTeknisiApiTest extends TestCase
             ->assertJsonPath('data.biaya.rincian.1.ditagih', false)
             ->assertJsonPath('data.biaya.catatan_teknisi', 'Kapasitor lemah.');
 
-        $this->sebagai($this->pelanggan)->postJson("/api/pesanan/{$id}/biaya", ['setuju' => true])
+        // Disetujui: biaya perbaikan langsung ditagih (transaksi kedua),
+        // teknisi menunggu pembayaran sebelum memperbaiki.
+        $res = $this->sebagai($this->pelanggan)->postJson("/api/pesanan/{$id}/biaya", ['setuju' => true])
             ->assertOk()
-            ->assertJsonPath('data.status', 'dikerjakan')
+            ->assertJsonPath('data.status', 'menunggu_pembayaran')
             ->assertJsonPath('data.biaya.total', 235000)
-            ->assertJsonPath('data.biaya.rincian.1.ditagih', true);
-
-        $this->selesaikan($a, $id)->assertOk()->assertJsonPath('data.status', 'menunggu_pembayaran');
-
-        // Pekerjaan teknisi sudah selesai: tidak lagi sibuk walau pelanggan
-        // belum melunasi.
-        $this->sebagai($a)->getJson('/api/teknisi/pekerjaan')->assertJsonPath('data', null);
-        $this->sebagai($a)->putJson('/api/teknisi/status', ['online' => false])->assertOk();
-        $this->sebagai($a)->putJson('/api/teknisi/status', ['online' => true, 'latitude' => 1.135, 'longitude' => 104.045])->assertOk();
-
-        $res = $this->sebagai($this->pelanggan)->getJson("/api/pesanan/{$id}")
+            ->assertJsonPath('data.biaya.rincian.1.ditagih', true)
+            ->assertJsonPath('data.biaya.batas_bayar', now()->addMinutes(15)->toIso8601String())
             ->assertJsonPath('data.pembayaran.1.jenis', 'pelunasan')
             ->assertJsonPath('data.pembayaran.1.jumlah', 135000)
             ->assertJsonPath('data.pembayaran.1.status', 'menunggu');
 
+        // Teknisi masih sibuk di lokasi dan belum bisa menyelesaikan.
+        $this->sebagai($a)->getJson('/api/teknisi/pekerjaan')
+            ->assertJsonPath('data.status', 'menunggu_pembayaran');
+        $this->selesaikan($a, $id)->assertStatus(409);
+
         $this->sebagai($this->pelanggan)
             ->postJson("/api/pesanan/{$id}/pembayaran/{$res->json('data.pembayaran.1.id')}/simulasi-lunas")
-            ->assertOk()->assertJsonPath('data.status', 'selesai');
+            ->assertOk()->assertJsonPath('data.status', 'dikerjakan');
+
+        // Semua sudah dibayar: selesai langsung, tanpa tagihan baru.
+        $this->selesaikan($a, $id)->assertOk()->assertJsonPath('data.status', 'selesai');
+        $this->assertSame(2, Pembayaran::where('id_pesanan', $id)->count());
 
         $p = Pendapatan::where('id_pesanan', $id)->first();
         $this->assertSame(23500.0, (float) $p->pendapatan_platform);
@@ -512,6 +515,56 @@ class AlurTeknisiApiTest extends TestCase
         $this->selesaikan($a, $id)->assertOk()->assertJsonPath('data.status', 'selesai');
         $this->assertSame(45000.0, (float) Pendapatan::where('id_pesanan', $id)->value('pendapatan_teknisi'));
         $this->assertSame(1, Pembayaran::where('id_pesanan', $id)->count());
+    }
+
+    public function test_biaya_perbaikan_tidak_dibayar_15_menit_lanjut_biaya_awal(): void
+    {
+        $a = $this->teknisi('andi', 1.135, 104.045);
+        $id = $this->pesanDanBayar('Cek AC');
+        $this->sampaiPengecekan($a, $id);
+        $this->sebagai($a)->postJson("/api/teknisi/pekerjaan/{$id}/biaya", [
+            'item' => [['nama' => 'Isi freon', 'jenis' => 'jasa', 'harga' => 150000]],
+        ])->assertOk();
+        $idBayar = $this->sebagai($this->pelanggan)->postJson("/api/pesanan/{$id}/biaya", ['setuju' => true])
+            ->assertJsonPath('data.status', 'menunggu_pembayaran')->json('data.pembayaran.1.id');
+
+        $this->travel(16)->minutes();
+        $this->artisan('pesanan:proses')->assertSuccessful();
+
+        $this->assertSame('dikerjakan', Pesanan::find($id)->status_pesanan);
+        $this->sebagai($a)->getJson('/api/teknisi/pekerjaan')
+            ->assertJsonPath('data.biaya.status_biaya', 'ditolak')
+            ->assertJsonPath('data.biaya.total', 50000);
+        $this->assertSame('kedaluwarsa', Pembayaran::find($idBayar)->status_pembayaran);
+        $this->sebagai($this->pelanggan)
+            ->postJson("/api/pesanan/{$id}/pembayaran/{$idBayar}/bayar", ['metode' => 'QRIS'])
+            ->assertStatus(409)->assertJsonPath('kode', 'bukan_tagihan_aktif');
+
+        // Dibayar terlambat (VA lama): dana ditahan, pesanan tetap lanjut.
+        app(AlurPesanan::class)->pembayaranBerhasil(Pembayaran::find($idBayar), 'BNI_VIRTUAL_ACCOUNT');
+        $this->assertSame('tertahan', Pembayaran::find($idBayar)->status_pembayaran);
+        $this->assertSame('dikerjakan', Pesanan::find($id)->status_pesanan);
+
+        $this->selesaikan($a, $id)->assertOk()->assertJsonPath('data.status', 'selesai');
+        $this->assertSame(45000.0, (float) Pendapatan::where('id_pesanan', $id)->value('pendapatan_teknisi'));
+    }
+
+    public function test_pelanggan_batal_bayar_biaya_perbaikan_lanjut_biaya_awal(): void
+    {
+        $a = $this->teknisi('andi', 1.135, 104.045);
+        $id = $this->pesanDanBayar('Cek AC');
+        $this->sampaiPengecekan($a, $id);
+        $this->sebagai($a)->postJson("/api/teknisi/pekerjaan/{$id}/biaya", [
+            'item' => [['nama' => 'Isi freon', 'jenis' => 'jasa', 'harga' => 150000]],
+        ])->assertOk();
+        $this->sebagai($this->pelanggan)->postJson("/api/pesanan/{$id}/biaya", ['setuju' => true])->assertOk();
+
+        $this->sebagai($this->pelanggan)->postJson("/api/pesanan/{$id}/biaya", ['setuju' => false])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'dikerjakan')
+            ->assertJsonPath('data.biaya.status_biaya', 'ditolak')
+            ->assertJsonPath('data.biaya.total', 50000)
+            ->assertJsonPath('data.pembayaran.1.status', 'kedaluwarsa');
     }
 
     public function test_layanan_tanpa_biaya_tambahan_langsung_dikerjakan(): void

@@ -69,8 +69,13 @@ class Xendit
         }
 
         $jenis = self::METODE[$metode]['jenis'];
-        $batas = now()->addMinutes(self::BATAS_MENIT);
         $pesanan = $pembayaran->pesanan;
+        $batas = now()->addMinutes(self::BATAS_MENIT);
+        // Biaya perbaikan: tagihan tidak boleh berlaku melewati batas bayar pesanan.
+        $batasPesanan = $pembayaran->jenis_pembayaran === Pembayaran::PELUNASAN ? $pesanan->batasBayarBiaya() : null;
+        if ($batasPesanan && $batasPesanan->lt($batas)) {
+            $batas = $batasPesanan->copy();
+        }
 
         $properti = match ($jenis) {
             'qr' => ['expires_at' => $batas->toIso8601ZuluString()],
@@ -93,7 +98,7 @@ class Xendit
             'capture_method' => 'AUTOMATIC',
             'channel_code' => $metode,
             'channel_properties' => $properti,
-            'description' => ($pembayaran->jenis_pembayaran === Pembayaran::AWAL ? 'Biaya awal ' : 'Pelunasan ')
+            'description' => ($pembayaran->jenis_pembayaran === Pembayaran::AWAL ? 'Biaya awal ' : 'Biaya perbaikan ')
                 .$pesanan->kode,
             'metadata' => ['id_pesanan' => (string) $pesanan->id_pesanan],
         ]));

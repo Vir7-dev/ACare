@@ -370,16 +370,9 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Setuju'));
     await tester.pumpAndSettle();
-    expect(find.text('Melakukan Perbaikan'), findsWidgets);
 
-    // Perbaikan selesai -> pelunasan.
-    server.selesaiDikerjakan(id);
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Bayar Pesanan'));
-    await tester.pump();
-    await tester.tap(find.text('Bayar Pesanan'));
-    await tester.pumpAndSettle();
+    // Disetujui -> halaman bayar biaya perbaikan langsung terbuka.
+    expect(find.text('Ringkasan Pesanan'), findsOneWidget);
     await tester.tap(find.text('Bayar'));
     await tester.pumpAndSettle();
     // E-wallet: pilih DANA, lalu tunggu status lunas.
@@ -390,6 +383,13 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(find.text('Detail Pesanan'), findsOneWidget);
+    expect(server.pesanan.single['status'], 'dikerjakan');
+    expect(find.text('Melakukan Perbaikan'), findsWidgets);
+
+    // Perbaikan selesai -> pesanan selesai tanpa tagihan baru.
+    server.selesaiDikerjakan(id);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
     expect(find.text('Total dibayar'), findsOneWidget);
     expect(server.pesanan.single['status'], 'selesai');
 

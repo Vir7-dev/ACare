@@ -155,8 +155,8 @@ class _UploadBuktiPageState extends State<UploadBuktiPage> {
                   ),
                   if (kerja.statusBiaya == StatusBiaya.disetujui)
                     Text(
-                      'Pelanggan membayar pelunasan biaya perbaikan setelah '
-                      'pesanan kamu selesaikan.',
+                      'Biaya perbaikan sudah dibayar pelanggan sebelum '
+                      'perbaikan dimulai.',
                       style: _kecil,
                     ),
                 ],

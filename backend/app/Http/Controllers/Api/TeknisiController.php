@@ -175,7 +175,7 @@ class TeknisiController extends Controller
         return new PekerjaanTeknisiResource($pesanan->load(self::RELASI));
     }
 
-    /** Unggah bukti kerja dan selesaikan (lanjut ke pelunasan bila ada sisa). */
+    /** Unggah bukti kerja dan selesaikan (semua biaya sudah dibayar sebelumnya). */
     public function selesai(SelesaiPekerjaanRequest $request, int $id): PekerjaanTeknisiResource
     {
         $pesanan = $this->pekerjaanMilik($request, $id, [Pesanan::DIKERJAKAN]);

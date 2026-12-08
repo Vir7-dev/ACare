@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../models/layanan.dart';
@@ -386,7 +387,28 @@ class _KartuBiaya extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final menunggu = kerja.statusBiaya == StatusBiaya.menunggu;
+    final menunggu =
+        kerja.statusBiaya == StatusBiaya.menunggu || kerja.menungguPembayaran;
+    final ditolak = kerja.statusBiaya == StatusBiaya.ditolak;
+    final batas = kerja.batasBayar;
+    final (judul, keterangan) = switch (kerja.statusBiaya) {
+      StatusBiaya.menunggu => (
+        'Menunggu persetujuan pelanggan',
+        'Maks. ${batasPersetujuanBiaya.inMinutes} menit. '
+            'Jika tidak ditanggapi, lanjut tanpa biaya tambahan.',
+      ),
+      _ when kerja.menungguPembayaran => (
+        'Disetujui, menunggu pembayaran',
+        '${batas == null ? 'Maks. ${batasBayarBiaya.inMinutes} menit' : 'Batas ${DateFormat('HH.mm').format(batas)}'}. '
+            'Jangan mulai perbaikan sebelum dibayar. Jika tidak dibayar, '
+            'lanjut tanpa biaya tambahan.',
+      ),
+      StatusBiaya.ditolak => (
+        'Tidak disetujui / tidak dibayar',
+        'Lanjutkan pekerjaan dengan biaya awal saja.',
+      ),
+      _ => ('Disetujui dan sudah dibayar', null),
+    };
     return _KartuPutih(
       judul: 'Rincian Biaya Perbaikan',
       child: Column(
@@ -420,10 +442,10 @@ class _KartuBiaya extends StatelessWidget {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               else
-                const Icon(
-                  Icons.check_circle,
+                Icon(
+                  ditolak ? Icons.cancel : Icons.check_circle,
                   size: 16,
-                  color: AppColors.hijau,
+                  color: ditolak ? AppColors.merah : AppColors.hijau,
                 ),
               const SizedBox(width: 8),
               Expanded(
@@ -431,19 +453,20 @@ class _KartuBiaya extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      menunggu
-                          ? 'Menunggu persetujuan pelanggan'
-                          : 'Disetujui pelanggan',
+                      judul,
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: menunggu ? Colors.black87 : AppColors.hijau,
+                        color: menunggu
+                            ? Colors.black87
+                            : ditolak
+                            ? AppColors.merah
+                            : AppColors.hijau,
                       ),
                     ),
-                    if (menunggu)
+                    if (keterangan != null)
                       Text(
-                        'Maks. ${batasPersetujuanBiaya.inMinutes} menit. '
-                        'Jika tidak ditanggapi, lanjut tanpa biaya tambahan.',
+                        keterangan,
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 11,
                           color: AppColors.teksSamar,
@@ -492,6 +515,9 @@ class _TombolTahap extends StatelessWidget {
       case TahapPekerjaan.pengecekan:
         if (kerja.statusBiaya == StatusBiaya.menunggu) {
           return _utama('Menunggu persetujuan pelanggan...', null, null);
+        }
+        if (kerja.menungguPembayaran) {
+          return _utama('Menunggu pembayaran pelanggan...', null, null);
         }
         if (!kerja.pesanan.bisaBiayaTambahan) {
           return _utama(

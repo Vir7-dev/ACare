@@ -89,6 +89,8 @@ class PembayaranController extends Controller
             ->where('id_pelanggan', $request->user()->id_pengguna)
             ->whereKey($id)
             ->firstOrFail();
+        // Batas bayar biaya perbaikan mungkin sudah lewat.
+        $pesanan = $this->alur->perbarui($pesanan);
 
         return [$pesanan, $pesanan->pembayaran()->whereKey($idPembayaran)->firstOrFail()];
     }

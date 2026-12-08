@@ -13,6 +13,7 @@ enum TipeNotifikasi {
     'pembayaran_berhasil' ||
     'pelunasan' ||
     'pelunasan_diterima' ||
+    'pelunasan_batal' ||
     'pencairan' => pembayaran,
     'refund' || 'tanpa_teknisi' => refund,
     null || '' => sistem,

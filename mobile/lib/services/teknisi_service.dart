@@ -21,9 +21,13 @@ enum TahapPekerjaan {
   /// Dari status pesanan di server.
   static TahapPekerjaan dariServer(String? s) => switch (s) {
     'tiba' => tiba,
-    'pengecekan_awal' || 'menunggu_persetujuan_biaya' => pengecekan,
+    // Menunggu pembayaran biaya perbaikan: teknisi masih di tahap
+    // pengecekan, belum boleh memperbaiki.
+    'pengecekan_awal' ||
+    'menunggu_persetujuan_biaya' ||
+    'menunggu_pembayaran' => pengecekan,
     'dikerjakan' => perbaikan,
-    'menunggu_pembayaran' || 'selesai' => selesai,
+    'selesai' => selesai,
     _ => menuju,
   };
 }
@@ -220,6 +224,12 @@ class PekerjaanTeknisi {
   final List<ItemBiaya> itemBiaya;
   final String catatanBiaya;
 
+  /// Biaya disetujui, menunggu pelanggan membayar sebelum perbaikan.
+  final bool menungguPembayaran;
+
+  /// Batas pelanggan membayar biaya perbaikan.
+  final DateTime? batasBayar;
+
   /// Waktu tiap tahap dicapai, untuk garis waktu.
   final Map<TahapPekerjaan, DateTime> waktu;
 
@@ -232,6 +242,8 @@ class PekerjaanTeknisi {
     this.statusBiaya = StatusBiaya.belumDiajukan,
     this.itemBiaya = const [],
     this.catatanBiaya = '',
+    this.menungguPembayaran = false,
+    this.batasBayar,
     this.waktu = const {},
     this.fotoPemeriksaan = const [],
   });
@@ -264,6 +276,9 @@ class PekerjaanTeknisi {
             ),
       ],
       catatanBiaya: biaya['catatan'] as String? ?? '',
+      menungguPembayaran: j['status'] == 'menunggu_pembayaran',
+      batasBayar: DateTime.tryParse(biaya['batas_bayar'] as String? ?? '')
+          ?.toLocal(),
       waktu: {
         TahapPekerjaan.menuju: ?w('diterima'),
         TahapPekerjaan.tiba: ?w('tiba'),
@@ -298,6 +313,8 @@ class PekerjaanTeknisi {
       statusBiaya: statusBiaya ?? this.statusBiaya,
       itemBiaya: itemBiaya ?? this.itemBiaya,
       catatanBiaya: catatanBiaya ?? this.catatanBiaya,
+      menungguPembayaran: menungguPembayaran,
+      batasBayar: batasBayar,
       waktu: waktu ?? this.waktu,
       fotoPemeriksaan: fotoPemeriksaan ?? this.fotoPemeriksaan,
     );
@@ -710,7 +727,7 @@ class TeknisiService {
       },
     );
     final komisi = hitungKomisi(p.totalTagihan);
-    // Pendapatan dicatat server setelah pelanggan lunas; muat ulang dompet.
+    // Pendapatan dicatat server saat pesanan selesai; muat ulang dompet.
     unawaited(muatDompet());
     pekerjaan.value = null;
     return komisi;

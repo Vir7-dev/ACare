@@ -201,13 +201,14 @@ class NotifikasiTest extends TestCase
         // Menanggapi biaya menyimpan dua kali dalam satu transaksi: teknisi
         // tetap diberi tahu.
         $alur->tanggapiBiaya($p->refresh(), true);
-        $alur->selesaiDikerjakan($p->refresh(), 'Kapasitor diganti');
         $alur->pembayaranBerhasil($p->pembayaran()->where('jenis_pembayaran', 'pelunasan')->firstOrFail(), 'DANA');
+        $alur->selesaiDikerjakan($p->refresh(), 'Kapasitor diganti');
 
         $this->assertSame([
-            'pembayaran_berhasil', 'teknisi_ditemukan', 'teknisi_tiba', 'persetujuan_biaya', 'pelunasan', 'selesai',
+            'pembayaran_berhasil', 'teknisi_ditemukan', 'teknisi_tiba', 'persetujuan_biaya', 'pelunasan',
+            'pembayaran_berhasil', 'selesai',
         ], $this->tipeUntuk($this->pelanggan));
-        $this->assertSame(['tawaran', 'biaya_ditanggapi', 'pelunasan_diterima'], $this->tipeUntuk($this->teknisi));
+        $this->assertSame(['tawaran', 'biaya_ditanggapi', 'pelunasan_diterima', 'pesanan_selesai'], $this->tipeUntuk($this->teknisi));
         $this->assertSame('Biaya disetujui', Notifikasi::where('tipe_notifikasi', 'biaya_ditanggapi')->value('judul'));
     }
 
