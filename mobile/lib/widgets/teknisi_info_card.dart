@@ -55,11 +55,18 @@ class TeknisiInfoCard extends StatelessWidget {
                         color: AppColors.bintang,
                       ),
                       const SizedBox(width: 3),
-                      Text(
-                        teknisi.rating,
-                        style: GoogleFonts.plusJakartaSans(fontSize: 11),
-                      ),
-                      Text('  (${teknisi.jumlahUlasan} ulasan)', style: kecil),
+                      if (teknisi.jumlahUlasan == 0)
+                        Text('Belum ada ulasan', style: kecil)
+                      else ...[
+                        Text(
+                          teknisi.rating,
+                          style: GoogleFonts.plusJakartaSans(fontSize: 11),
+                        ),
+                        Text(
+                          '  (${teknisi.jumlahUlasan} ulasan)',
+                          style: kecil,
+                        ),
+                      ],
                     ],
                   ),
                   if (teknisi.terverifikasi) ...[

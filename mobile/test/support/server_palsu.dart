@@ -269,6 +269,8 @@ class ServerPalsu {
       'jenis_kendaraan': 'Honda Beat',
       'plat_nomor': 'BP 4892 QL',
       'deskripsi': 'Berpengalaman 5 tahun menangani AC rumah dan kantor.',
+      'rating': 4.8,
+      'jumlah_ulasan': 12,
     };
     pesanan.add(p);
     final id = p['id'] as int;

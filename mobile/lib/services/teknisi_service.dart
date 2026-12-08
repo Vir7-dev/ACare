@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../models/unit_ac.dart';
 import 'api_client.dart';
@@ -419,9 +420,7 @@ class DompetTeknisi {
 
 /// Sisi teknisi lewat API `/api/teknisi`: status online, tawaran pesanan,
 /// dan langkah kerja. Tawaran dan status pekerjaan diperiksa ke server
-/// setiap [selangPeriksa] selama online.
-// TODO(fcm): tawaran dan persetujuan biaya lewat notifikasi; pemeriksaan
-// berkala jadi cadangan.
+/// setiap [selangPeriksa] selama online, sebagai cadangan notifikasi FCM.
 class TeknisiService {
   TeknisiService._();
 
@@ -451,6 +450,9 @@ class TeknisiService {
   final ValueNotifier<bool> online = ValueNotifier(false);
   final ValueNotifier<TawaranPesanan?> tawaran = ValueNotifier(null);
   final ValueNotifier<PekerjaanTeknisi?> pekerjaan = ValueNotifier(null);
+
+  /// Posisi GPS terakhir perangkat teknisi (null bila belum didapat).
+  final ValueNotifier<LatLng?> posisi = ValueNotifier(null);
 
   /// Jadwal mendatang: permintaan baru dan jadwal yang sudah diterima.
   final ValueNotifier<List<JadwalTeknisi>> jadwal = ValueNotifier(const []);
@@ -506,6 +508,7 @@ class TeknisiService {
     if (nilai) {
       try {
         final titik = await Perangkat.koordinatSaatIni();
+        posisi.value = titik;
         isi['latitude'] = titik.latitude;
         isi['longitude'] = titik.longitude;
       } on LokasiException catch (e) {
@@ -547,6 +550,7 @@ class TeknisiService {
   Future<void> _kirimLokasi() async {
     try {
       final titik = await Perangkat.koordinatSaatIni();
+      posisi.value = titik;
       await ApiClient.put('/teknisi/lokasi', {
         'latitude': titik.latitude,
         'longitude': titik.longitude,
@@ -840,6 +844,7 @@ class TeknisiService {
     online.value = false;
     tawaran.value = null;
     pekerjaan.value = null;
+    posisi.value = null;
     riwayat.value = const [];
     jadwal.value = const [];
     dompet.value = null;

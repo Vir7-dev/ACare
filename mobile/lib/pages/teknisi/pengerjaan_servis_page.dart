@@ -59,10 +59,7 @@ class PengerjaanServisPage extends StatelessWidget {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(
-            'Pesanan selesai. ${rupiah(komisi)} masuk ke dompet setelah '
-            'pembayaran pelanggan lunas.',
-          ),
+          content: Text('Pesanan selesai. ${rupiah(komisi)} masuk ke dompet.'),
         ),
       );
   }
@@ -107,12 +104,20 @@ class PengerjaanServisPage extends StatelessWidget {
             children: [
               SizedBox(
                 height: 170,
-                child: PetaLokasi(
-                  // TODO(lokasi): posisi teknisi dari GPS perangkat.
-                  posisiTeknisi: const LatLng(1.1350, 104.0450),
-                  posisiPelanggan: p.latitude == null
-                      ? const LatLng(1.1283, 104.0530)
-                      : LatLng(p.latitude!, p.longitude!),
+                // Posisi teknisi dari GPS perangkat (diperbarui saat lokasi
+                // dikirim ke server); sebelum didapat, peta berpusat di
+                // alamat pelanggan.
+                child: ValueListenableBuilder<LatLng?>(
+                  valueListenable: _layanan.posisi,
+                  builder: (context, posisi, _) {
+                    final pelanggan = p.latitude == null
+                        ? null
+                        : LatLng(p.latitude!, p.longitude!);
+                    return PetaLokasi(
+                      posisiTeknisi: posisi,
+                      posisiPelanggan: pelanggan,
+                    );
+                  },
                 ),
               ),
               Padding(

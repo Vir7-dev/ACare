@@ -72,7 +72,7 @@ class _DetailPesananPageState extends State<DetailPesananPage> {
 
   StatusLayanan get _status => _p.statusLayanan;
   Tagihan get _tagihan => _p.tagihan;
-  Teknisi get _teknisi => _p.teknisi ?? teknisiDummy;
+  Teknisi get _teknisi => _p.teknisi ?? Teknisi.belumAda;
 
   /// Pelanggan menolak (atau tidak menanggapi) biaya perbaikan: pesanan
   /// selesai dengan biaya awal.

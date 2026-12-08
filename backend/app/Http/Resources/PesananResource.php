@@ -90,6 +90,9 @@ class PesananResource extends JsonResource
                 'jenis_kendaraan' => $teknisi->jenis_kendaraan,
                 'plat_nomor' => $teknisi->plat_nomor,
                 'deskripsi' => $teknisi->deskripsi,
+                // Rata-rata ulasan yang ditampilkan; null bila belum ada ulasan.
+                'rating' => ($ringkasan = $teknisi->ringkasanRating())['rata'],
+                'jumlah_ulasan' => $ringkasan['jumlah'],
                 'foto_profil' => $teknisi->pengguna?->foto_profil
                     ? asset('storage/'.$teknisi->pengguna->foto_profil)
                     : null,

@@ -112,6 +112,8 @@ void main() {
     await online(tester);
     await tester.tap(find.text('Terima Pesanan'));
     await tester.pumpAndSettle();
+    // Peta memakai posisi GPS perangkat, bukan koordinat tertanam.
+    expect(layanan.posisi.value, const LatLng(1.135, 104.045));
     final awal = server().log.where((l) => l == 'PUT /teknisi/lokasi').length;
 
     // 30 detik pemeriksaan berkala (tiap 3 detik) selama menuju lokasi.

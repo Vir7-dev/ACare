@@ -29,7 +29,7 @@ class _PembayaranPageState extends State<PembayaranPage> {
   MetodeBayar _metode = MetodeBayar.eWallet;
   bool _memproses = false;
 
-  Teknisi get _teknisi => widget.pesanan.teknisi ?? teknisiDummy;
+  Teknisi get _teknisi => widget.pesanan.teknisi ?? Teknisi.belumAda;
 
   Future<void> _bayar() async {
     if (_memproses) return;

@@ -34,18 +34,6 @@ class Tagihan {
   int get total => pemeriksaan + totalKomponen;
 }
 
-// Data dummy, nanti diganti data dari API Laravel
-const tagihanDummy = Tagihan(
-  pemeriksaan: 50000,
-  komponen: [
-    KomponenTagihan('Filter', 20000),
-    KomponenTagihan('Blower', 30000),
-  ],
-  catatanTeknisi:
-      'Filter sudah rusak dan blower kotor, perlu diganti agar AC '
-      'kembali dingin.',
-);
-
 /// Batas waktu pelanggan menanggapi rincian biaya perbaikan. Bila lewat,
 /// biaya dianggap ditolak dan pesanan selesai dengan biaya awal saja.
 /// Harus sama dengan Pesanan::BATAS_PERSETUJUAN_MENIT di backend.

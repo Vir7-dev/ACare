@@ -58,6 +58,24 @@ class Teknisi extends Model
         return $this->belongsTo(Pengguna::class, 'diverifikasi_oleh', 'id_pengguna');
     }
 
+    /**
+     * Rata-rata rating dan jumlah ulasan teknisi ini. Ulasan yang
+     * disembunyikan Admin tidak dihitung.
+     *
+     * @return array{rata: ?float, jumlah: int}
+     */
+    public function ringkasanRating(): array
+    {
+        $hasil = RatingUlasan::query()
+            ->where('ditampilkan', true)
+            ->whereHas('pesanan', fn ($q) => $q->where('id_teknisi', $this->id_pengguna))
+            ->selectRaw('AVG(rating) as rata, COUNT(*) as jumlah')
+            ->first();
+        $jumlah = (int) ($hasil->jumlah ?? 0);
+
+        return ['rata' => $jumlah > 0 ? round((float) $hasil->rata, 1) : null, 'jumlah' => $jumlah];
+    }
+
     public function isTerverifikasi(): bool
     {
         return $this->status_verifikasi === 'terverifikasi';

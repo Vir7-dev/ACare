@@ -38,7 +38,14 @@ class BerandaTeknisiPage extends StatelessWidget {
       backgroundColor: AppColors.latar,
       body: Stack(
         children: [
-          const Positioned.fill(child: PetaLokasi()),
+          // Posisi GPS teknisi (didapat saat online / kirim lokasi).
+          Positioned.fill(
+            child: ValueListenableBuilder(
+              valueListenable: _layanan.posisi,
+              builder: (context, posisi, _) =>
+                  PetaLokasi(posisiTeknisi: posisi),
+            ),
+          ),
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),

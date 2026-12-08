@@ -102,6 +102,23 @@ class UlasanRefundPengaduanApiTest extends TestCase
         $this->sebagai($this->teknisi)->getJson('/api/teknisi/riwayat')->assertJsonPath('data.0.rating', null);
     }
 
+    public function test_rating_teknisi_rata_rata_ulasan_yang_ditampilkan(): void
+    {
+        $aktif = $this->pesanan(Pesanan::DIKERJAKAN);
+        $this->sebagai($this->pelanggan)->getJson("/api/pesanan/{$aktif->id_pesanan}")
+            ->assertJsonPath('data.teknisi.rating', null)
+            ->assertJsonPath('data.teknisi.jumlah_ulasan', 0);
+
+        $this->pesanan(Pesanan::SELESAI)->ratingUlasan()->create(['rating' => 5]);
+        $this->pesanan(Pesanan::SELESAI)->ratingUlasan()->create(['rating' => 4]);
+        // Disembunyikan Admin: tidak dihitung.
+        $this->pesanan(Pesanan::SELESAI)->ratingUlasan()->create(['rating' => 1, 'ditampilkan' => false]);
+
+        $this->sebagai($this->pelanggan)->getJson("/api/pesanan/{$aktif->id_pesanan}")
+            ->assertJsonPath('data.teknisi.rating', 4.5)
+            ->assertJsonPath('data.teknisi.jumlah_ulasan', 2);
+    }
+
     public function test_ulasan_ditolak_bila_pesanan_belum_selesai_atau_milik_orang_lain(): void
     {
         $p = $this->pesanan(Pesanan::DIKERJAKAN);

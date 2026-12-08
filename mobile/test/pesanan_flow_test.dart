@@ -3,7 +3,6 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
-import 'package:acare_mobile/models/teknisi.dart';
 import 'package:acare_mobile/pages/pelanggan/chat_teknisi_page.dart';
 import 'package:acare_mobile/pages/pelanggan/detail_pesanan_page.dart';
 import 'package:acare_mobile/pages/pelanggan/pembayaran_page.dart';
@@ -53,6 +52,9 @@ void main() {
     // Jam tahap dari server.
     expect(find.text('14.30'), findsOneWidget);
     expect(find.text('Andi Saputra'), findsOneWidget);
+    // Rating teknisi dari server (rata-rata ulasan).
+    expect(find.text('4.8'), findsOneWidget);
+    expect(find.text('  (12 ulasan)'), findsOneWidget);
     // Teknisi sudah ditemukan: pesanan tidak bisa dibatalkan.
     expect(find.text('Batalkan Pesanan'), findsNothing);
   });
@@ -367,10 +369,7 @@ void main() {
   ) async {
     final p = await server().buatPesananUji(status: 'menuju_lokasi');
     server().balasanChat = 'Siap, 10 menit lagi sampai.';
-    await buka(
-      tester,
-      ChatTeknisiPage(teknisi: teknisiDummy, idPesanan: p.id!),
-    );
+    await buka(tester, ChatTeknisiPage(teknisi: p.teknisi!, idPesanan: p.id!));
     expect(find.textContaining('Belum ada pesan'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'Baik Pak, terima kasih.');
@@ -407,10 +406,7 @@ void main() {
       },
     ];
     server().majukan(p.id!, 'selesai');
-    await buka(
-      tester,
-      ChatTeknisiPage(teknisi: teknisiDummy, idPesanan: p.id!),
-    );
+    await buka(tester, ChatTeknisiPage(teknisi: p.teknisi!, idPesanan: p.id!));
     expect(find.text('Pagar hitam ya, Pak.'), findsOneWidget);
     expect(
       find.text('Chat ditutup karena pesanan sudah berakhir.'),

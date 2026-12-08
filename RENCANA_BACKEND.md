@@ -68,7 +68,6 @@ FCM, dompet dan pencairan teknisi, panel Admin.
 
 - Saat pelanggan ganti metode bayar, kode VA/QR lama masih bisa dibayar
   (webhook tetap dikenali lewat `reference_id`).
-- Berkas tidak terpakai: `mobile/lib/pages/pelanggan/daftar_pelanggan_page.dart`.
 - Biaya perbaikan dibayar saat disetujui (disepakati 6 Des 2026, berbeda
   dari SKPPL F009/UC-11/UC-14/UC-23 dan definisi Pelunasan di 1.3 yang
   menagih setelah pekerjaan selesai; SKPPL perlu direvisi). Teknisi tetap

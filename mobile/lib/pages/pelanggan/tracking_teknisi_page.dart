@@ -90,7 +90,7 @@ class _TrackingTeknisiPageState extends State<TrackingTeknisiPage> {
 
   @override
   Widget build(BuildContext context) {
-    final teknisi = _p.teknisi ?? teknisiDummy;
+    final teknisi = _p.teknisi ?? Teknisi.belumAda;
 
     return Scaffold(
       backgroundColor: Colors.white,

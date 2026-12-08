@@ -245,6 +245,8 @@ class PesananPelanggan {
       kendaraan: teknisi?['jenis_kendaraan'] as String?,
       teleponTeknisi: teknisi?['no_telepon'] as String?,
       deskripsiTeknisi: teknisi?['deskripsi'] as String?,
+      rating: (teknisi?['rating'] as num?)?.toStringAsFixed(1),
+      jumlahUlasan: (teknisi?['jumlah_ulasan'] as num?)?.toInt(),
       idFotoKondisi: [
         for (final f in (j['foto_kondisi'] as List? ?? const []))
           if (f is Map && f['id'] is int) f['id'] as int,
@@ -386,7 +388,7 @@ class PesananPelanggan {
     if (!teknisiSudahDitemukan) return null;
     return Teknisi(
       nama: namaTeknisi!,
-      // TODO(ulasan): rating dari tabel rating_ulasan.
+      // Rata-rata ulasan dari server; '-' bila belum ada ulasan.
       rating: rating ?? '-',
       jumlahUlasan: jumlahUlasan ?? 0,
       kendaraan: kendaraan ?? '-',
@@ -468,8 +470,8 @@ class OrderService {
   /// mengajukan biaya perbaikan sesuai masalah yang ditemukan.
   static const Set<String> layananBerbiayaTambahan = {'Service AC', 'Cek AC'};
 
-  /// Selang pemeriksaan status saat menunggu teknisi.
-  // TODO(fcm): ganti dengan notifikasi; pemeriksaan berkala jadi cadangan.
+  /// Selang pemeriksaan status pesanan. Notifikasi FCM memberi tahu
+  /// perubahan lebih cepat; pemeriksaan berkala ini cadangannya.
   static Duration selangPeriksa = const Duration(seconds: 3);
 
   /// Pesanan yang sedang berjalan. `null` berarti pelanggan belum punya
