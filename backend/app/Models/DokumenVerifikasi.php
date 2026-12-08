@@ -13,13 +13,28 @@ class DokumenVerifikasi extends Model
     /** Disk privat: dokumen tidak bisa dibuka lewat URL publik. */
     public const DISK = 'local';
 
+    // Hasil pemeriksaan Admin (kolom status).
+    public const MENUNGGU = 'menunggu';
+
+    public const VALID = 'valid';
+
+    public const TIDAK_VALID = 'tidak_valid';
+
     protected $table = 'dokumen_verifikasi';
 
     protected $primaryKey = 'id_dokumen';
 
     public $timestamps = false;
 
-    protected $fillable = ['id_teknisi', 'jenis_dokumen', 'path_file'];
+    protected $fillable = ['id_teknisi', 'jenis_dokumen', 'path_file', 'status', 'diperiksa_pada'];
+
+    /** Nilai awal di model, sama dengan default kolom. */
+    protected $attributes = ['status' => self::MENUNGGU];
+
+    protected function casts(): array
+    {
+        return ['diperiksa_pada' => 'datetime'];
+    }
 
     public function teknisi(): BelongsTo
     {

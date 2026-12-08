@@ -100,6 +100,11 @@ API dan panel Admin untuk aplikasi pemesanan servis AC ACare.
   Ditransfer"; refund selesai mengubah pembayaran `tertahan` →
   `dikembalikan` (kembali bila dipulihkan); pemohon diberi notifikasi
   (`pencairan`/`refund`) saat disetujui, ditransfer, atau ditolak.
+- Admin Kelola Pengguna: berkas dokumen teknisi dibuka lewat
+  `GET /admin/pengguna/dokumen/{idDokumen}` (disk privat, hanya Admin yang
+  masuk, `no-store`); hasil pemeriksaan per dokumen di kolom
+  `dokumen_verifikasi.status` (`menunggu`/`valid`/`tidak_valid`) +
+  `diperiksa_pada`. Verifikasi massal butuh semua dokumen `valid`.
 - Admin Moderasi Ulasan memakai tabel `rating_ulasan` (`ditampilkan`,
   `alasan_disembunyikan`), kode tampilan `ULS-{id_rating 6 digit}`.
 - Dashboard Admin mengelompokkan pesanan per jam/hari dalam WIB.
