@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -8,6 +10,7 @@ import '../../services/api_client.dart';
 import '../../services/perangkat.dart';
 import '../../services/teknisi_service.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/pratinjau_gambar.dart';
 import '../../widgets/indikator_tombol.dart';
 
 /// Tahap akhir pekerjaan: teknisi mengunggah foto sebelum & sesudah serta
@@ -40,11 +43,8 @@ class _UploadBuktiPageState extends State<UploadBuktiPage> {
   final List<XFile> _fotoTambahan = [];
   bool _mengirim = false;
 
-  String? _nama(XFile? f) =>
-      f == null ? null : (f.name.isEmpty ? 'Foto terpilih' : f.name);
-  String? get _sebelum => _nama(_fotoSebelum);
-  String? get _sesudah => _nama(_fotoSesudah);
-  List<String> get _tambahan => [for (final f in _fotoTambahan) _nama(f)!];
+  /// Isi foto untuk pratinjau (dibaca sekali saat dipilih).
+  final Map<XFile, Uint8List> _isi = {};
 
   @override
   void dispose() {
@@ -52,7 +52,11 @@ class _UploadBuktiPageState extends State<UploadBuktiPage> {
     super.dispose();
   }
 
-  Future<XFile?> _pilih() => Perangkat.ambilFoto();
+  Future<XFile?> _pilih() async {
+    final f = await Perangkat.ambilFoto();
+    if (f != null) _isi[f] = await f.readAsBytes();
+    return f;
+  }
 
   Future<void> _selesaikan() async {
     if (_mengirim) return;
@@ -106,7 +110,7 @@ class _UploadBuktiPageState extends State<UploadBuktiPage> {
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         title: Text(
-          'Upload Bukti Kerja',
+          'Unggah Bukti Kerja',
           style: GoogleFonts.plusJakartaSans(
             fontSize: 16,
             fontWeight: FontWeight.w700,
@@ -178,7 +182,7 @@ class _UploadBuktiPageState extends State<UploadBuktiPage> {
                     Expanded(
                       child: _SlotFoto(
                         label: 'Sebelum',
-                        nama: _sebelum,
+                        isi: _isi[_fotoSebelum],
                         onTap: () async {
                           final f = await _pilih();
                           if (f != null) setState(() => _fotoSebelum = f);
@@ -189,7 +193,7 @@ class _UploadBuktiPageState extends State<UploadBuktiPage> {
                     Expanded(
                       child: _SlotFoto(
                         label: 'Sesudah',
-                        nama: _sesudah,
+                        isi: _isi[_fotoSesudah],
                         onTap: () async {
                           final f = await _pilih();
                           if (f != null) setState(() => _fotoSesudah = f);
@@ -201,8 +205,17 @@ class _UploadBuktiPageState extends State<UploadBuktiPage> {
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    for (final f in _tambahan) Chip(label: Text(f)),
+                    for (final (i, f) in _fotoTambahan.indexed)
+                      if (_isi[f] case final isi?)
+                        GambarKecil(
+                          data: isi,
+                          lebar: 48,
+                          tinggi: 48,
+                          judul: 'Foto tambahan ${i + 1}',
+                        ),
                     ActionChip(
                       avatar: const Icon(Icons.add_a_photo, size: 16),
                       label: const Text('Foto Tambahan (opsional)'),
@@ -254,7 +267,7 @@ class _UploadBuktiPageState extends State<UploadBuktiPage> {
                 label: Text(
                   _mengirim
                       ? 'Mengunggah bukti...'
-                      : 'Konfirmasi & Selesaikan Order',
+                      : 'Konfirmasi & Selesaikan Pesanan',
                 ),
                 style: FilledButton.styleFrom(backgroundColor: AppColors.biru),
               ),
@@ -283,35 +296,66 @@ final _judul = GoogleFonts.plusJakartaSans(
 
 class _SlotFoto extends StatelessWidget {
   final String label;
-  final String? nama;
+  final Uint8List? isi;
   final VoidCallback onTap;
 
   const _SlotFoto({
     required this.label,
-    required this.nama,
+    required this.isi,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final ada = nama != null;
+    final foto = isi;
+    if (foto != null) {
+      // Sudah dipilih: gambar bisa diketuk untuk dilihat penuh, tombol Ganti
+      // untuk memotret ulang.
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GambarKecil(
+            key: Key('foto-${label.toLowerCase()}'),
+            data: foto,
+            lebar: double.infinity,
+            tinggi: 110,
+            sudut: 12,
+            judul: 'Foto $label',
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              const Icon(Icons.check_circle, size: 16, color: AppColors.hijau),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  label,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              TextButton(onPressed: onTap, child: const Text('Ganti')),
+            ],
+          ),
+        ],
+      );
+    }
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Container(
         height: 110,
         decoration: BoxDecoration(
-          color: ada ? AppColors.hijauMuda : AppColors.biruMuda,
+          color: AppColors.biruMuda,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: ada ? AppColors.hijau : AppColors.garis),
+          border: Border.all(color: AppColors.garis),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              ada ? Icons.check_circle : Icons.add_a_photo_outlined,
-              color: ada ? AppColors.hijau : AppColors.teksSamar,
-            ),
+            const Icon(Icons.add_a_photo_outlined, color: AppColors.teksSamar),
             const SizedBox(height: 6),
             Text(
               label,
@@ -320,11 +364,7 @@ class _SlotFoto extends StatelessWidget {
                 fontWeight: FontWeight.w700,
               ),
             ),
-            Text(
-              nama ?? 'Ketuk untuk unggah',
-              overflow: TextOverflow.ellipsis,
-              style: _kecil,
-            ),
+            Text('Ketuk untuk unggah', style: _kecil),
           ],
         ),
       ),

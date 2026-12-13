@@ -11,6 +11,7 @@ import '../../services/sesi_pengguna.dart';
 import '../../theme/app_colors.dart';
 import 'kelola_alamat_page.dart';
 import 'ringkasan_pembayaran_page.dart';
+import '../../widgets/pratinjau_gambar.dart';
 import '../../widgets/editor_unit_ac.dart';
 import '../../widgets/validasi_form.dart';
 
@@ -186,7 +187,7 @@ class _BuatPesananPageState extends State<BuatPesananPage>
     }
     if (_idLokasi == null) {
       _pesanValidasi(
-        'Pilih atau tambahkan alamat agar teknisi tahu titik lokasimu',
+        'Pilih atau tambahkan alamat agar teknisi tahu titik lokasi Anda',
       );
       _pilihAlamat();
       return;
@@ -622,7 +623,7 @@ class _BuatPesananPageState extends State<BuatPesananPage>
         Expanded(
           child: Text(
             'Pesan sekarang: teknisi terdekat dicarikan setelah pembayaran. '
-            'Setelah servis selesai, kamu bisa menjadwalkan servis berikutnya '
+            'Setelah servis selesai, Anda bisa menjadwalkan servis berikutnya '
             'dengan teknisi yang sama dari halaman Riwayat.',
             style: GoogleFonts.plusJakartaSans(
               fontSize: 11.5,
@@ -646,21 +647,10 @@ class _BuatPesananPageState extends State<BuatPesananPage>
         ),
         child: Row(
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Image.memory(
-                bytes,
-                key: const Key('pratinjau-foto-kondisi'),
-                width: 64,
-                height: 64,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => Container(
-                  width: 64,
-                  height: 64,
-                  color: AppColors.biruMuda,
-                  child: const Icon(Icons.image_outlined),
-                ),
-              ),
+            GambarKecil(
+              key: const Key('pratinjau-foto-kondisi'),
+              data: bytes,
+              judul: 'Foto kondisi AC',
             ),
             const SizedBox(width: 12),
             Expanded(

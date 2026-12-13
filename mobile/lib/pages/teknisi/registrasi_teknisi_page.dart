@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import 'package:image_picker/image_picker.dart';
 
+import '../../widgets/pratinjau_gambar.dart';
 import '../../widgets/hanya_angka.dart';
 
 import '../../services/api_client.dart';
@@ -55,6 +58,9 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage>
   static const int maksUkuranByte = 5 * 1024 * 1024;
 
   final Map<String, XFile> dokumen = {};
+
+  /// Isi berkas untuk pratinjau dokumen yang sudah dipilih.
+  final Map<String, Uint8List> isiDokumen = {};
 
   Map<String, String> galatServer = {};
 
@@ -170,8 +176,8 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage>
       builder: (dialogContext) => AlertDialog(
         title: const Text('Pendaftaran berhasil'),
         content: const Text(
-          'Akun kamu menunggu verifikasi Admin. Kami akan mengirim '
-          'notifikasi setelah dokumenmu selesai diperiksa, biasanya '
+          'Akun Anda menunggu verifikasi Admin. Kami akan mengirim '
+          'notifikasi setelah dokumen Anda selesai diperiksa, biasanya '
           'dalam 1x24 jam.',
         ),
         actions: [
@@ -248,8 +254,12 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage>
       );
       return;
     }
+    final isi = await berkas.readAsBytes();
     if (!mounted) return;
-    setState(() => dokumen[jenis] = berkas);
+    setState(() {
+      dokumen[jenis] = berkas;
+      isiDokumen[jenis] = isi;
+    });
   }
 
   void kembali() {
@@ -277,7 +287,7 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage>
         children: [
           Text(
             label,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF34475A)),
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.teks),
           ),
           const SizedBox(height: 5),
           TextFormField(
@@ -287,12 +297,14 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage>
             validator: validator ?? wajib,
             obscureText: (passwordField && sembunyikanPassword) ||
                 (konfirmasiPasswordField && sembunyikanKonfirmasiPassword),
-            style: const TextStyle(fontSize: 12),
+            style: const TextStyle(fontSize: 14),
             decoration: InputDecoration(
               hintText: hint,
-              hintStyle: const TextStyle(fontSize: 11, color: Color(0xFF9AA9B8)),
+              hintStyle: const TextStyle(fontSize: 13, color: AppColors.teksSamar),
+              errorMaxLines: 2,
               filled: true,
-              fillColor: const Color(0xFFF8FBFF),
+              fillColor: Colors.white,
+              hoverColor: Colors.transparent,
               prefixIcon: Icon(icon, color: AppColors.biru, size: 18),
               suffixIcon: (passwordField || konfirmasiPasswordField)
                   ? IconButton(
@@ -325,23 +337,23 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage>
               isDense: true,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 12,
-                vertical: 12,
+                vertical: 15,
               ),
               enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(13),
-                borderSide: const BorderSide(color: Color(0xFFE1EAF4)),
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: AppColors.garis),
               ),
               focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(13),
+                borderRadius: BorderRadius.circular(14),
                 borderSide: const BorderSide(color: AppColors.biru, width: 1.6),
               ),
               errorBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(14),
                 borderSide: const BorderSide(color: AppColors.merah),
               ),
               focusedErrorBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: AppColors.merah),
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: AppColors.merah, width: 1.6),
               ),
             ),
           ),
@@ -380,6 +392,7 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage>
     required String judul,
     required String? file,
     required VoidCallback onTap,
+    Uint8List? isi,
   }) {
     final sudahDipilih = file != null;
     return Padding(
@@ -393,38 +406,49 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage>
             constraints: const BoxConstraints(minHeight: 50),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: sudahDipilih ? const Color(0xFFF0FAF6) : const Color(0xFFF8FBFF),
-              border: Border.all(color: sudahDipilih ? const Color(0xFFB9E6D3) : const Color(0xFFE2EBF5)),
+              color: sudahDipilih ? AppColors.hijauMuda : Colors.white,
+              border: Border.all(color: sudahDipilih ? AppColors.hijau : AppColors.garis),
               borderRadius: BorderRadius.circular(14),
             ),
             child: Row(
               children: [
-                Container(
-                  width: 31,
-                  height: 31,
-                  decoration: BoxDecoration(
-                    color: sudahDipilih ? const Color(0xFFDDF5E9) : const Color(0xFFE8F2FF),
-                    borderRadius: BorderRadius.circular(11),
+                // Sudah dipilih: gambar kecil yang bisa diketuk untuk
+                // memeriksa dokumen sebelum dikirim.
+                if (isi != null)
+                  GambarKecil(
+                    key: Key('pratinjau-dokumen-$judul'),
+                    data: isi,
+                    lebar: 40,
+                    tinggi: 40,
+                    judul: judul,
+                  )
+                else
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: sudahDipilih ? AppColors.hijauMuda : AppColors.biruMuda,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(
+                      sudahDipilih ? Icons.check_rounded : Icons.cloud_upload_outlined,
+                      color: sudahDipilih ? AppColors.hijau : AppColors.biru,
+                      size: 20,
+                    ),
                   ),
-                  child: Icon(
-                    sudahDipilih ? Icons.check_rounded : Icons.cloud_upload_outlined,
-                    color: sudahDipilih ? const Color(0xFF219568) : AppColors.biru,
-                    size: 20,
-                  ),
-                ),
                 const SizedBox(width: 11),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(judul, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF26384A))),
+                      Text(judul, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.teks)),
                       const SizedBox(height: 3),
                       Text(
                         sudahDipilih ? file : 'JPG atau PNG • Maksimal 5 MB',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 9, color: sudahDipilih ? const Color(0xFF219568) : const Color(0xFF8494A5)),
+                        style: TextStyle(fontSize: 11, color: sudahDipilih ? AppColors.hijau : AppColors.teksSamar),
                       ),
                     ],
                   ),
@@ -447,7 +471,7 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage>
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFE5EEF8)),
+        border: Border.all(color: AppColors.garisLembut),
         boxShadow: const [
           BoxShadow(
             color: Color(0x100B3D69),
@@ -475,7 +499,7 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage>
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE5EEF8)),
+        border: Border.all(color: AppColors.garisLembut),
         boxShadow: const [
           BoxShadow(
             color: Color(0x0D0B3D69),
@@ -498,7 +522,7 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage>
                   child: Container(
                     height: 2,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE1EAF3),
+                      color: AppColors.garisLembut,
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),
@@ -536,12 +560,12 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage>
                             decoration: BoxDecoration(
                               color: tercapai
                                   ? AppColors.biru
-                                  : const Color(0xFFF1F5F9),
+                                  : AppColors.latar,
                               shape: BoxShape.circle,
                               border: Border.all(
                                 color: tercapai
                                     ? AppColors.biru
-                                    : const Color(0xFFD8E2EC),
+                                    : AppColors.garis,
                                 width: aktif ? 2 : 1,
                               ),
                             ),
@@ -550,7 +574,7 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage>
                               size: 16,
                               color: tercapai
                                   ? Colors.white
-                                  : const Color(0xFF8A9AAC),
+                                  : AppColors.teksNonaktif,
                             ),
                           ),
                           const SizedBox(height: 5),
@@ -559,11 +583,11 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage>
                             maxLines: 1,
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              fontSize: 10,
+                              fontSize: 11,
                               height: 1.1,
                               color: tercapai
                                   ? AppColors.biru
-                                  : const Color(0xFF91A0AF),
+                                  : AppColors.teksSamar,
                               fontWeight:
                                   aktif ? FontWeight.w700 : FontWeight.w500,
                             ),
@@ -591,7 +615,7 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage>
               const Center(
                 child: Text(
                   'Informasi Pribadi',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF26384A)),
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.teks),
                 ),
               ),
               const SizedBox(height: 20),
@@ -674,7 +698,7 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage>
               ),
               const SizedBox(height: 5),
               const Text(
-                'Ditampilkan ke pelanggan agar mudah mengenali kamu saat datang.',
+                'Ditampilkan ke pelanggan agar mudah mengenali Anda saat datang.',
                 style: TextStyle(fontSize: 11, color: AppColors.teksSamar),
               ),
               const SizedBox(height: 16),
@@ -763,6 +787,7 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage>
           uploadFoto(
             judul: d.value,
             file: dokumen[d.key] == null ? null : namaBerkas(dokumen[d.key]!),
+            isi: isiDokumen[d.key],
             onTap: () => pilihDokumen(d.key),
           ),
         Container(
@@ -787,15 +812,15 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage>
               SizedBox(height: 7),
               Text(
                 '• Semua dokumen harus jelas dan tidak buram',
-                style: TextStyle(fontSize: 9, color: Color(0xFF647789)),
+                style: TextStyle(fontSize: 11, color: AppColors.teksSamar),
               ),
               Text(
                 '• Foto dokumen secara utuh, tidak terpotong',
-                style: TextStyle(fontSize: 9, color: Color(0xFF647789)),
+                style: TextStyle(fontSize: 11, color: AppColors.teksSamar),
               ),
               Text(
                 '• Ukuran tiap berkas maksimal 5 MB',
-                style: TextStyle(fontSize: 9, color: Color(0xFF647789)),
+                style: TextStyle(fontSize: 11, color: AppColors.teksSamar),
               ),
             ],
           ),
@@ -892,7 +917,7 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage>
         const Center(
           child: Text(
             'Data Rekening Bank',
-            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF26384A)),
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.teks),
           ),
         ),
         const SizedBox(height: 16),

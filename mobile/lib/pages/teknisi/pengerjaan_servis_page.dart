@@ -265,11 +265,15 @@ class PengerjaanServisPage extends StatelessWidget {
                         child: Wrap(
                           spacing: 8,
                           runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            for (final f in kerja.fotoPemeriksaan)
-                              Chip(
-                                avatar: const Icon(Icons.image, size: 16),
-                                label: Text(f),
+                            // Ketuk foto untuk dilihat penuh.
+                            for (final (i, id) in kerja.fotoPemeriksaan.indexed)
+                              FotoServer(
+                                key: ValueKey('foto-pemeriksaan-$id'),
+                                path: '/pesanan/${kerja.pesanan.id}/foto/$id',
+                                ukuran: 56,
+                                judul: 'Foto pemeriksaan ${i + 1}',
                               ),
                             ActionChip(
                               avatar: const Icon(Icons.add_a_photo, size: 16),
@@ -556,7 +560,7 @@ class _TombolTahap extends StatelessWidget {
         );
       case TahapPekerjaan.perbaikan:
         return _utama(
-          'Selesai & Upload Bukti Kerja',
+          'Selesai & Unggah Bukti Kerja',
           Icons.photo_camera,
           onUploadBukti,
         );

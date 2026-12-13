@@ -235,7 +235,8 @@ class PekerjaanTeknisi {
   final Map<TahapPekerjaan, DateTime> waktu;
 
   /// Foto pemeriksaan unit yang sudah diunggah.
-  final List<String> fotoPemeriksaan;
+  /// Id foto bukti pemeriksaan (dibuka lewat `/pesanan/{id}/foto/{idFoto}`).
+  final List<int> fotoPemeriksaan;
 
   const PekerjaanTeknisi({
     required this.pesanan,
@@ -286,9 +287,7 @@ class PekerjaanTeknisi {
         TahapPekerjaan.pengecekan: ?w('pengecekan'),
         TahapPekerjaan.perbaikan: ?w('dikerjakan'),
       },
-      fotoPemeriksaan: [
-        for (var i = 0; i < foto.length; i++) 'Foto pemeriksaan ${i + 1}',
-      ],
+      fotoPemeriksaan: [for (final f in foto) (f['id'] as num).toInt()],
     );
   }
 
@@ -306,7 +305,7 @@ class PekerjaanTeknisi {
     List<ItemBiaya>? itemBiaya,
     String? catatanBiaya,
     Map<TahapPekerjaan, DateTime>? waktu,
-    List<String>? fotoPemeriksaan,
+    List<int>? fotoPemeriksaan,
   }) {
     return PekerjaanTeknisi(
       pesanan: pesanan,

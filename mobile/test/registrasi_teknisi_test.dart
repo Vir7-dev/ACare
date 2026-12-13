@@ -95,6 +95,14 @@ void main() {
     }
     // Data tiruan tanpa path tidak punya nama berkas -> label cadangan.
     expect(find.text('Berkas terpilih'), findsNWidgets(5));
+    // Dokumen terpilih tampil sebagai gambar kecil yang bisa dilihat penuh.
+    final ktp = find.byKey(const Key('pratinjau-dokumen-KTP'));
+    await tester.ensureVisible(ktp);
+    await tester.tap(ktp);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('pratinjau-gambar')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('tutup-pratinjau')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Selanjutnya'));
     await tester.pumpAndSettle();
 

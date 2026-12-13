@@ -62,7 +62,7 @@ void main() {
   ) async {
     server().tawarkan();
     await buka(tester);
-    expect(find.textContaining('Kamu sedang offline'), findsOneWidget);
+    expect(find.textContaining('Anda sedang offline'), findsOneWidget);
 
     await online(tester);
     expect(server().teknisiOnline, isTrue);
@@ -156,6 +156,9 @@ void main() {
     await tester.tap(find.text('Ambil Foto'));
     await tester.pumpAndSettle();
     expect((p['foto'] as List).length, 1);
+    // Foto pemeriksaan tampil sebagai gambar dari server (bukan label).
+    final idFoto = ((p['foto'] as List).last as Map)['id'];
+    expect(find.byKey(ValueKey('foto-pemeriksaan-$idFoto')), findsOneWidget);
 
     await tester.tap(find.text('Input Biaya Perbaikan'));
     await tester.pumpAndSettle();
@@ -194,12 +197,12 @@ void main() {
     await periksa(tester);
     expect(find.text('Disetujui, menunggu pembayaran'), findsOneWidget);
     expect(find.text('Menunggu pembayaran pelanggan...'), findsOneWidget);
-    expect(find.text('Selesai & Upload Bukti Kerja'), findsNothing);
+    expect(find.text('Selesai & Unggah Bukti Kerja'), findsNothing);
 
     // Pelanggan membayar -> perbaikan boleh dimulai.
     await periksa(tester);
     expect(find.text('Disetujui dan sudah dibayar'), findsOneWidget);
-    await tester.tap(find.text('Selesai & Upload Bukti Kerja'));
+    await tester.tap(find.text('Selesai & Unggah Bukti Kerja'));
     await tester.pumpAndSettle();
 
     // Foto dan catatan belum ada: tombol selesaikan nonaktif.
@@ -207,7 +210,7 @@ void main() {
       tester
           .widget<ButtonStyleButton>(
             find.ancestor(
-              of: find.text('Konfirmasi & Selesaikan Order'),
+              of: find.text('Konfirmasi & Selesaikan Pesanan'),
               matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
             ),
           )
@@ -219,9 +222,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sesudah'));
     await tester.pumpAndSettle();
+    // Foto terpilih tampil sebagai gambar dan bisa dilihat penuh.
+    await tester.tap(find.byKey(const Key('foto-sebelum')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('pratinjau-gambar')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('tutup-pratinjau')));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Pipa dilas, freon diisi.');
     await tester.pump();
-    await tester.tap(find.text('Konfirmasi & Selesaikan Order'));
+    await tester.tap(find.text('Konfirmasi & Selesaikan Pesanan'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('masuk ke dompet'), findsOneWidget);
@@ -262,7 +271,7 @@ void main() {
       'id': 1,
       'id_penerima': 2,
       'judul': 'Pencairan disetujui',
-      'isi': 'Dana sudah ditransfer ke rekeningmu.',
+      'isi': 'Dana sudah ditransfer ke rekening Anda.',
       'tipe': 'pencairan',
       'dibaca': false,
       'dibuat_pada': DateTime(2026, 11, 25).toIso8601String(),
