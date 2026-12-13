@@ -92,9 +92,9 @@ void main() {
     expect(find.text('Format email tidak valid'), findsNothing);
     expect(tombol(tester, 'Daftar'), isNotNull);
 
-    await tester.ensureVisible(find.text('Sudah punya akun? Masuk'));
+    await tester.ensureVisible(find.byKey(const Key('tautan-masuk')));
     await tester.pump();
-    await tester.tap(find.text('Sudah punya akun? Masuk'));
+    await tester.tap(find.byKey(const Key('tautan-masuk')));
     await tester.pumpAndSettle();
     expect(find.text('buka'), findsOneWidget);
   });

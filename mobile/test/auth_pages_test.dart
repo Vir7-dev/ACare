@@ -101,7 +101,7 @@ void main() {
     ukuranHp(tester);
     await tester.pumpWidget(const MaterialApp(home: DaftarPage()));
 
-    final syarat = find.widgetWithText(TextButton, 'Syarat dan Ketentuan');
+    final syarat = find.text('Syarat dan Ketentuan');
     await tester.ensureVisible(syarat);
     await tester.tap(syarat);
     await tester.pumpAndSettle();
@@ -110,7 +110,7 @@ void main() {
     await tester.tap(find.text('Tutup'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(TextButton, 'Kebijakan Privasi'));
+    await tester.tap(find.text('Kebijakan Privasi'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Data yang dikumpulkan'), findsOneWidget);
     await tester.tap(find.text('Tutup'));
