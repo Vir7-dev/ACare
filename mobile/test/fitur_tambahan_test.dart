@@ -54,13 +54,13 @@ void main() {
       isNull,
     );
 
-    await tester.enterText(find.byType(TextFormField), 'dina@gmail.com');
+    await tester.enterText(find.byType(TextFormField), 'pelanggan@gmail.com');
     await tester.pump();
     await tester.tap(find.text('Kirim Kode Verifikasi'));
     await tester.pumpAndSettle();
     expect(find.text('Cek email kamu'), findsOneWidget);
     expect(find.textContaining('Kirim ulang kode ('), findsOneWidget);
-    expect(ServerPalsu.aktif.kodeReset['dina@gmail.com'], isNotNull);
+    expect(ServerPalsu.aktif.kodeReset['pelanggan@gmail.com'], isNotNull);
 
     final kode = find.byKey(const Key('kode-verifikasi'));
     final isian = find.byType(TextFormField);
@@ -81,16 +81,16 @@ void main() {
     await tester.pumpAndSettle();
     // Kembali ke layar Masuk dengan email terisi.
     expect(find.text('Selamat Datang!'), findsOneWidget);
-    expect(find.text('dina@gmail.com'), findsOneWidget);
+    expect(find.text('pelanggan@gmail.com'), findsOneWidget);
 
     final lama = await AuthService.login(
-      'dina@gmail.com',
+      'pelanggan@gmail.com',
       ServerPalsu.sandiContoh,
       UserRole.pelanggan,
     );
     expect(lama.berhasil, isFalse);
     final baru = await AuthService.login(
-      'dina@gmail.com',
+      'pelanggan@gmail.com',
       'sandiBaru99',
       UserRole.pelanggan,
     );

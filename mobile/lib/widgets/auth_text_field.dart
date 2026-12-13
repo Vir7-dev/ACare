@@ -12,6 +12,10 @@ class AuthTextField extends StatefulWidget {
   final String? Function(String?)? validator;
   final TextInputAction? textInputAction;
 
+  /// Petunjuk tepat di bawah kolom (mis. aturan kata sandi); diganti pesan
+  /// galat di tempat yang sama bila isian belum sesuai.
+  final String? helper;
+
   const AuthTextField({
     super.key,
     required this.hint,
@@ -21,6 +25,7 @@ class AuthTextField extends StatefulWidget {
     this.keyboardType,
     this.validator,
     this.textInputAction,
+    this.helper,
   });
 
   @override
@@ -30,10 +35,20 @@ class AuthTextField extends StatefulWidget {
 class _AuthTextFieldState extends State<AuthTextField> {
   bool _sembunyi = true;
 
-  OutlineInputBorder _border(Color warna) => OutlineInputBorder(
-    borderRadius: BorderRadius.circular(10),
-    borderSide: BorderSide(color: warna),
-  );
+  /// Sudut 14 dan garis netral; biru (lebih tebal) saat kolom aktif supaya
+  /// pengguna tahu kolom mana yang sedang diisi.
+  OutlineInputBorder _border(Color warna, {double tebal = 1}) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: warna, width: tebal),
+      );
+
+  /// Ikon ikut biru saat kolom aktif, merah saat ada galat.
+  static final _warnaIkon = WidgetStateColor.resolveWith((s) {
+    if (s.contains(WidgetState.error)) return AppColors.merah;
+    if (s.contains(WidgetState.focused)) return AppColors.biru;
+    return AppColors.teksSamar;
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -47,9 +62,29 @@ class _AuthTextFieldState extends State<AuthTextField> {
       validator: widget.validator,
       style: const TextStyle(fontSize: 14),
       decoration: InputDecoration(
-        hintText: widget.hint,
-        hintStyle: const TextStyle(fontSize: 13, color: AppColors.teksSamar),
-        prefixIcon: Icon(widget.icon, color: AppColors.teksSamar, size: 22),
+        // Label tetap terlihat (mengecil di atas) setelah kolom diisi, jadi
+        // pengguna tidak perlu mengingat kolom mana yang sedang diisi.
+        labelText: widget.hint,
+        labelStyle: const TextStyle(fontSize: 13, color: AppColors.teksSamar),
+        floatingLabelStyle: WidgetStateTextStyle.resolveWith(
+          (s) => TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: s.contains(WidgetState.error)
+                ? AppColors.merah
+                : s.contains(WidgetState.focused)
+                ? AppColors.biru
+                : AppColors.teksSamar,
+          ),
+        ),
+        helperText: widget.helper,
+        helperMaxLines: 2,
+        helperStyle: const TextStyle(fontSize: 11, color: AppColors.teksSamar),
+        errorMaxLines: 2,
+        filled: true,
+        fillColor: Colors.white,
+        prefixIcon: Icon(widget.icon, size: 22),
+        prefixIconColor: _warnaIkon,
         suffixIcon: widget.password
             ? IconButton(
                 tooltip: _sembunyi
@@ -65,12 +100,12 @@ class _AuthTextFieldState extends State<AuthTextField> {
                 onPressed: () => setState(() => _sembunyi = !_sembunyi),
               )
             : null,
-        isDense: true,
-        contentPadding: const EdgeInsets.symmetric(vertical: 15),
-        enabledBorder: _border(AppColors.biru),
-        focusedBorder: _border(AppColors.biru),
+        contentPadding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
+        hoverColor: Colors.transparent,
+        enabledBorder: _border(AppColors.garis),
+        focusedBorder: _border(AppColors.biru, tebal: 1.6),
         errorBorder: _border(AppColors.merah),
-        focusedErrorBorder: _border(AppColors.merah),
+        focusedErrorBorder: _border(AppColors.merah, tebal: 1.6),
       ),
     );
   }

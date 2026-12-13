@@ -116,16 +116,29 @@ class _AjukanRefundPageState extends State<AjukanRefundPage>
                 children: [
                   Text('Tujuan Refund', style: _judul),
                   const SizedBox(height: 8),
-                  SegmentedButton<TujuanRefund>(
-                    segments: [
-                      for (final t in TujuanRefund.values)
-                        ButtonSegment(value: t, label: Text(t.label)),
-                    ],
-                    selected: {_tujuan},
-                    onSelectionChanged: (s) => setState(() {
-                      _tujuan = s.first;
-                      _bank = null;
-                    }),
+                  // Selebar kartu dan tanpa ikon centang, supaya kedua
+                  // pilihan sama lebar dan label tidak terpotong.
+                  SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<TujuanRefund>(
+                      showSelectedIcon: false,
+                      segments: [
+                        for (final t in TujuanRefund.values)
+                          ButtonSegment(
+                            value: t,
+                            label: Text(
+                              t.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      selected: {_tujuan},
+                      onSelectionChanged: (s) => setState(() {
+                        _tujuan = s.first;
+                        _bank = null;
+                      }),
+                    ),
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(

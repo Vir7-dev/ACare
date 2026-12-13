@@ -63,7 +63,7 @@ void main() {
     await tester.pump();
     expect(find.text('Masukkan email yang valid'), findsOneWidget);
     expect(tombol().onPressed, isNull);
-    await tester.enterText(find.byType(TextFormField).at(0), 'dina@gmail.com');
+    await tester.enterText(find.byType(TextFormField).at(0), 'pelanggan@gmail.com');
     await tester.enterText(find.byType(TextFormField).at(1), 'rahasia123');
     await tester.pump();
     expect(tombol().onPressed, isNotNull);
@@ -86,7 +86,7 @@ void main() {
     final field = find.byType(TextFormField);
     await tester.enterText(field.at(0), 'Nadya');
     await tester.enterText(field.at(1), '081234567890');
-    await tester.enterText(field.at(2), 'dina@gmail.com');
+    await tester.enterText(field.at(2), 'pelanggan@gmail.com');
     await tester.enterText(field.at(3), 'rahasia123');
     await tester.enterText(field.at(4), 'beda12345');
     await tester.pump();

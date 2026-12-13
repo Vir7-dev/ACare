@@ -20,7 +20,7 @@ class ServerPalsu {
     {
       'id': 1,
       'nama': 'Dina Safitri',
-      'email': 'dina@gmail.com',
+      'email': 'pelanggan@gmail.com',
       'no_telepon': '081111111111',
       'kata_sandi': sandiContoh,
       'role': 'pelanggan',
@@ -54,7 +54,7 @@ class ServerPalsu {
     {
       'id': 1,
       'nama': 'Cuci AC',
-      'deskripsi': 'Cuci',
+      'deskripsi': 'Membersihkan filter, evaporator, dan bagian dalam AC agar lebih dingin dan hemat listrik.',
       'harga': 75000,
       'estimasi_durasi': 45,
       'bisa_biaya_tambahan': false,
@@ -62,7 +62,7 @@ class ServerPalsu {
     {
       'id': 2,
       'nama': 'Service AC',
-      'deskripsi': 'Service',
+      'deskripsi': 'Perbaikan kerusakan AC seperti tidak dingin, bocor air, bunyi berisik, atau mati total.',
       'harga': 100000,
       'estimasi_durasi': 45,
       'bisa_biaya_tambahan': true,
@@ -70,7 +70,7 @@ class ServerPalsu {
     {
       'id': 3,
       'nama': 'Isi Freon',
-      'deskripsi': 'Freon',
+      'deskripsi': 'Pengisian ulang freon berkualitas untuk menjaga performa pendinginan AC tetap optimal.',
       'harga': 150000,
       'estimasi_durasi': 45,
       'bisa_biaya_tambahan': false,
@@ -78,7 +78,7 @@ class ServerPalsu {
     {
       'id': 4,
       'nama': 'Bongkar Pasang',
-      'deskripsi': 'Bongkar',
+      'deskripsi': 'Melayani pemasangan AC baru atau pemindahan dan bongkar pasang unit AC lama.',
       'harga': 100000,
       'estimasi_durasi': 45,
       'bisa_biaya_tambahan': false,
@@ -86,7 +86,7 @@ class ServerPalsu {
     {
       'id': 5,
       'nama': 'Cek AC',
-      'deskripsi': 'Cek',
+      'deskripsi': 'Pemeriksaan kondisi AC oleh teknisi, cocok bila kamu belum tahu masalahnya atau sekadar ingin memastikan AC dalam kondisi baik.',
       'harga': 50000,
       'estimasi_durasi': 30,
       'bisa_biaya_tambahan': true,
@@ -916,7 +916,7 @@ class ServerPalsu {
   /// Masuk sebagai pelanggan contoh (Dina) lewat API palsu.
   static Future<void> masukPelanggan() async {
     final h = await AuthService.login(
-      'dina@gmail.com',
+      'pelanggan@gmail.com',
       sandiContoh,
       UserRole.pelanggan,
     );

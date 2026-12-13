@@ -240,7 +240,7 @@ class _LupaKataSandiPageState extends State<LupaKataSandiPage> {
           decoration: InputDecoration(
             hintText: '••••••',
             counterText: '',
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
           ),
           validator: (v) =>
               (v ?? '').length == 6 ? null : 'Masukkan 6 digit kode verifikasi',
@@ -263,6 +263,7 @@ class _LupaKataSandiPageState extends State<LupaKataSandiPage> {
           controller: _sandi,
           password: true,
           textInputAction: TextInputAction.next,
+          helper: 'Minimal 8 karakter dan mengandung huruf serta angka.',
           validator: validasiKataSandi,
         ),
         const SizedBox(height: 16),

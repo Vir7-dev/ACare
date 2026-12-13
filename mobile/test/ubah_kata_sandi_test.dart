@@ -13,7 +13,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await AuthService.login(
-      'dina@gmail.com',
+      'pelanggan@gmail.com',
       ServerPalsu.sandiContoh,
       UserRole.pelanggan,
     );

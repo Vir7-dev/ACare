@@ -11,7 +11,6 @@ import '../../services/sesi_pengguna.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/profil_bersama.dart';
 import '../role_select_page.dart';
-import '../umum/notifikasi_page.dart';
 import '../umum/pusat_bantuan_page.dart';
 import '../umum/ubah_kata_sandi_page.dart';
 import 'kelola_alamat_page.dart';
@@ -252,11 +251,6 @@ class _ProfilPageState extends State<ProfilPage> {
                   ikon: Icons.lock_outline,
                   label: 'Ubah Kata Sandi',
                   onTap: () => _buka(const UbahKataSandiPage()),
-                ),
-                ItemMenuProfil(
-                  ikon: Icons.notifications_none,
-                  label: 'Notifikasi',
-                  onTap: () => _buka(const NotifikasiPage()),
                 ),
                 ItemMenuProfil(
                   ikon: Icons.support_agent,

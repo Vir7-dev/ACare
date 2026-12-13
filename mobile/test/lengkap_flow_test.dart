@@ -96,7 +96,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     // Masuk lewat server palsu, sama seperti dari halaman Masuk.
     final hasil = await AuthService.login(
-      'dina@gmail.com',
+      'pelanggan@gmail.com',
       ServerPalsu.sandiContoh,
       UserRole.pelanggan,
     );

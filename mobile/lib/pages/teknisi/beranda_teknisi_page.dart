@@ -11,6 +11,7 @@ import 'pengerjaan_servis_page.dart';
 import 'pesanan_teknisi_page.dart';
 import '../../widgets/indikator_tombol.dart';
 import '../../widgets/foto_server.dart';
+import '../../widgets/tombol_notifikasi.dart';
 
 /// Beranda teknisi: status ketersediaan, ringkasan hari ini, peta, dan
 /// kartu tawaran pesanan masuk (UC-19, UC-20).
@@ -51,12 +52,20 @@ class BerandaTeknisiPage extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
               child: Column(
                 children: [
-                  ValueListenableBuilder<bool>(
-                    valueListenable: _layanan.online,
-                    builder: (context, online, _) => _KartuStatus(
-                      online: online,
-                      onUbah: (v) => _ubahOnline(context, v),
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ValueListenableBuilder<bool>(
+                          valueListenable: _layanan.online,
+                          builder: (context, online, _) => _KartuStatus(
+                            online: online,
+                            onUbah: (v) => _ubahOnline(context, v),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      const TombolNotifikasi(),
+                    ],
                   ),
                   const SizedBox(height: 10),
                   ValueListenableBuilder<DompetTeknisi?>(

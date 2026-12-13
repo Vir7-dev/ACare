@@ -47,6 +47,11 @@ void main() {
     await tester.tap(find.text('Lihat Detail'));
     await tester.pumpAndSettle();
     expect(find.text('Layanan AC'), findsOneWidget);
+    // Setiap layanan menampilkan deskripsi lengkap dari katalog server.
+    expect(
+      find.textContaining('Membersihkan filter, evaporator'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Pilih').first);
     await tester.pumpAndSettle();
@@ -132,6 +137,32 @@ void main() {
     // Tanda dibaca tersimpan di server.
     expect(ServerPalsu.aktif.notifikasi.last['dibaca'], isTrue);
     expect(ServerPalsu.aktif.log, contains('POST /notifikasi/2/dibaca'));
+    NotifikasiService.instance.reset();
+  });
+
+  testWidgets('Notifikasi hanya lewat lonceng: tidak ada menu di Profil', (
+    tester,
+  ) async {
+    ServerPalsu.aktif.notifikasi.add({
+      'id': 1,
+      'id_penerima': 1,
+      'judul': 'Teknisi menuju lokasi',
+      'isi': 'Teknisi sedang dalam perjalanan.',
+      'tipe': 'pesanan',
+      'dibaca': false,
+      'dibuat_pada': DateTime(2026, 11, 25).toIso8601String(),
+    });
+    await ServerPalsu.masukPelanggan();
+    await bukaShell(tester);
+    await tester.pumpAndSettle();
+
+    // Titik merah di lonceng menandai notifikasi belum dibaca.
+    expect(find.byKey(const Key('titik-notifikasi')), findsOneWidget);
+
+    await tester.tap(find.text('Profil').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Ubah Kata Sandi'), findsOneWidget);
+    expect(find.text('Notifikasi'), findsNothing);
     NotifikasiService.instance.reset();
   });
 }

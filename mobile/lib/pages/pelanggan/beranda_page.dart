@@ -4,7 +4,6 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../models/layanan.dart';
 import '../../services/alamat_service.dart';
 import '../../services/layanan_service.dart';
-import '../../services/notifikasi_service.dart';
 import '../../services/order_service.dart';
 import '../../services/perangkat.dart';
 import '../../services/sesi_pengguna.dart';
@@ -13,13 +12,13 @@ import '../../theme/app_colors.dart';
 import '../../widgets/pesanan_berlangsung_card.dart';
 import '../../widgets/jadwal_mendatang_card.dart';
 import '../../widgets/servis_terakhir_card.dart';
+import '../../widgets/tombol_notifikasi.dart';
 import 'buat_pesanan_page.dart';
 import 'chat_teknisi_page.dart';
 import 'detail_layanan_page.dart';
 import 'detail_pesanan_page.dart';
 import 'jadwalkan_servis_page.dart';
 import 'kelola_alamat_page.dart';
-import '../umum/notifikasi_page.dart';
 import 'tracking_teknisi_page.dart';
 
 class BerandaPage extends StatefulWidget {
@@ -159,8 +158,6 @@ class _BerandaPageState extends State<BerandaPage> {
     }
   }
 
-  void _bukaNotifikasi() => _buka(context, const NotifikasiPage());
-
   void _buka(BuildContext context, Widget halaman) {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => halaman));
   }
@@ -216,45 +213,7 @@ class _BerandaPageState extends State<BerandaPage> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                Stack(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.garisLembut),
-                      ),
-                      child: IconButton(
-                        tooltip: 'Notifikasi',
-                        onPressed: _bukaNotifikasi,
-                        icon: const Icon(Icons.notifications_none, size: 20),
-                      ),
-                    ),
-                    // Titik merah hanya bila ada notifikasi belum dibaca.
-                    Positioned(
-                      right: 9,
-                      top: 9,
-                      child: ValueListenableBuilder<List<Notifikasi>>(
-                        valueListenable: NotifikasiService.instance.daftar,
-                        builder: (context, _, _) {
-                          if (NotifikasiService.instance.belumDibaca == 0) {
-                            return const SizedBox.shrink();
-                          }
-                          return Container(
-                            width: 8,
-                            height: 8,
-                            decoration: const BoxDecoration(
-                              color: AppColors.merah,
-                              shape: BoxShape.circle,
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ),
+                const TombolNotifikasi(),
               ],
             ),
             const SizedBox(height: 28),

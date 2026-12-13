@@ -106,7 +106,7 @@ void main() {
     final f = find.byType(TextFormField);
     await tester.enterText(f.at(0), 'Orang Lain');
     await tester.enterText(f.at(1), '081999999999');
-    await tester.enterText(f.at(2), 'dina@gmail.com');
+    await tester.enterText(f.at(2), 'pelanggan@gmail.com');
     await tester.enterText(f.at(3), 'rahasia123');
     await tester.enterText(f.at(4), 'rahasia123');
     await tester.pump();

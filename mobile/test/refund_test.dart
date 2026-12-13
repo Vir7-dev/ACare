@@ -89,8 +89,22 @@ void main() {
       isNull,
     );
 
+    // Pilihan tujuan sama lebar dan label satu baris, apa pun yang dipilih.
+    void cekTujuan() {
+      final bank = tester.getSize(find.text('Rekening Bank'));
+      final ewallet = tester.getSize(find.text('E-Wallet'));
+      expect(bank.height, ewallet.height);
+      expect(bank.height, lessThan(24));
+      expect(
+        tester.getSize(find.byType(SegmentedButton<TujuanRefund>)).width,
+        greaterThan(300),
+      );
+    }
+
+    cekTujuan();
     await tester.tap(find.text('E-Wallet'));
     await tester.pumpAndSettle();
+    cekTujuan();
     await tester.tap(find.text('Nama e-wallet'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('DANA').last);

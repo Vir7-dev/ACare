@@ -29,7 +29,7 @@ void main() {
     final f = find.byType(TextFormField);
     await tester.enterText(f.at(0), 'Orang Lain');
     await tester.enterText(f.at(1), '+62 811-1111-1111');
-    await tester.enterText(f.at(2), 'DINA@gmail.com');
+    await tester.enterText(f.at(2), 'PELANGGAN@gmail.com');
     await tester.enterText(f.at(3), 'rahasia123');
     await tester.enterText(f.at(4), 'rahasia123');
     await tester.pump();
@@ -49,7 +49,7 @@ void main() {
     ukuranHp(tester);
     await tester.pumpWidget(const MaterialApp(home: MasukPage()));
 
-    await tester.enterText(find.byType(TextFormField).at(0), 'dina@gmail.com');
+    await tester.enterText(find.byType(TextFormField).at(0), 'pelanggan@gmail.com');
     await tester.enterText(find.byType(TextFormField).at(1), 'salah12345');
     await tester.pump();
     await tester.tap(find.widgetWithText(ElevatedButton, 'Masuk'));
@@ -87,7 +87,7 @@ void main() {
     tester,
   ) async {
     await AuthService.login(
-      'dina@gmail.com',
+      'pelanggan@gmail.com',
       ServerPalsu.sandiContoh,
       UserRole.pelanggan,
     );
@@ -108,7 +108,7 @@ void main() {
     tester,
   ) async {
     await AuthService.login(
-      'dina@gmail.com',
+      'pelanggan@gmail.com',
       ServerPalsu.sandiContoh,
       UserRole.pelanggan,
     );

@@ -7,6 +7,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'package:acare_mobile/pages/teknisi/teknisi_shell.dart';
+import 'package:acare_mobile/services/notifikasi_service.dart';
 import 'package:acare_mobile/services/perangkat.dart';
 import 'package:acare_mobile/services/teknisi_service.dart';
 import 'package:acare_mobile/widgets/peta_lokasi.dart';
@@ -252,6 +253,35 @@ void main() {
     expect(layanan.pekerjaan.value?.tahap, TahapPekerjaan.tiba);
     expect(layanan.online.value, isTrue);
     layanan.reset();
+  });
+
+  testWidgets('Lonceng di Beranda teknisi; tidak ada menu di Profil', (
+    tester,
+  ) async {
+    server().notifikasi.add({
+      'id': 1,
+      'id_penerima': 2,
+      'judul': 'Pencairan disetujui',
+      'isi': 'Dana sudah ditransfer ke rekeningmu.',
+      'tipe': 'pencairan',
+      'dibaca': false,
+      'dibuat_pada': DateTime(2026, 11, 25).toIso8601String(),
+    });
+    await buka(tester);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('titik-notifikasi')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('tombol-notifikasi')));
+    await tester.pumpAndSettle();
+    expect(find.text('Pencairan disetujui'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Profil').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Ubah Kata Sandi'), findsOneWidget);
+    expect(find.text('Notifikasi'), findsNothing);
+    NotifikasiService.instance.reset();
   });
 
   testWidgets('Dompet: minimal Rp50.000, pengajuan menunggu Admin', (

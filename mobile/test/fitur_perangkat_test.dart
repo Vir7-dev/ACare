@@ -120,7 +120,7 @@ void main() {
     ukuranHp(tester);
 
     await tester.pumpWidget(const MaterialApp(home: MasukPage()));
-    await tester.enterText(find.byType(TextFormField).at(0), 'dina@gmail.com');
+    await tester.enterText(find.byType(TextFormField).at(0), 'pelanggan@gmail.com');
     await tester.enterText(find.byType(TextFormField).at(1), 'rahasia123');
     await tester.pump();
     await tester.tap(find.widgetWithText(ElevatedButton, 'Masuk'));
