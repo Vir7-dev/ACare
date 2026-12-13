@@ -142,7 +142,7 @@ class PesananController extends Controller
         $rentang = Pesanan::rentangSekarang(JadwalServis::durasiKerja($layanan, count($unit)));
         if ($bentrok = app(JadwalServis::class)->bentrokPelanggan($pengguna->id_pengguna, $rentang)) {
             return response()->json([
-                'message' => 'Kamu punya jadwal servis '.JadwalServis::teksWaktu($bentrok->jadwal_service)
+                'message' => 'Anda punya jadwal servis '.JadwalServis::teksWaktu($bentrok->jadwal_service)
                     .' dengan '.($bentrok->teknisi?->pengguna?->nama ?? 'teknisi')
                     .'. Pesanan sekarang diperkirakan belum selesai sebelum jadwal itu. Batalkan jadwal atau pesan setelah servis selesai.',
                 'kode' => 'bentrok_jadwal',

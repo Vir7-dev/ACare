@@ -55,6 +55,33 @@ void main() {
   ElevatedButton tombolKirim(WidgetTester tester) =>
       tester.widget<ElevatedButton>(find.byKey(const Key('kirim-jadwal')));
 
+  testWidgets('Kalender jadwal: bulan bisa digeser dalam rentang 30 hari, '
+      'ringkasan menampilkan jadwal terpilih', (tester) async {
+    await bukaRiwayat(tester);
+
+    // Belum memilih: ringkasan berisi petunjuk.
+    expect(find.text('Pilih tanggal servis'), findsOneWidget);
+    IconButton panah(String k) => tester.widget<IconButton>(find.byKey(Key(k)));
+    // Bulan pertama = bulan besok: tidak bisa mundur.
+    expect(panah('bulan-sebelumnya').onPressed, isNull);
+
+    await tester.tap(find.byKey(const Key('tanggal-0')));
+    await tester.pump();
+    expect(find.text('Pilih jam servis'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('jam-14')));
+    await tester.pump();
+    expect(find.textContaining('14.00 WIB'), findsOneWidget);
+
+    // Tanggal terakhir (hari ke-30) selalu ada di bulan berikutnya bila
+    // tidak terlihat di bulan ini.
+    if (find.byKey(const Key('tanggal-29')).evaluate().isEmpty) {
+      await tester.tap(find.byKey(const Key('bulan-berikutnya')));
+      await tester.pump();
+    }
+    expect(find.byKey(const Key('tanggal-29')), findsOneWidget);
+    expect(panah('bulan-berikutnya').onPressed, isNull);
+  });
+
   testWidgets('Riwayat -> Jadwalkan: tombol aktif setelah tanggal & jam '
       'dipilih, lalu jadwal terkirim ke teknisi yang sama', (tester) async {
     await bukaRiwayat(tester);
@@ -104,7 +131,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Kamu sudah punya servis lain di waktu itu.'),
+      find.text('Anda sudah punya servis lain di waktu itu.'),
       findsOneWidget,
     );
     expect(find.text('Jadwalkan Servis'), findsOneWidget);

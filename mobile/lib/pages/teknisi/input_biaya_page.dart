@@ -245,7 +245,7 @@ class _InputBiayaPageState extends State<InputBiayaPage>
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: _Baris(
-                      'Estimasi komisi kamu (potongan platform '
+                      'Estimasi komisi Anda (potongan platform '
                       '${TeknisiService.persentasePlatform}%)',
                       rupiah(komisi),
                       tebal: true,
@@ -256,7 +256,7 @@ class _InputBiayaPageState extends State<InputBiayaPage>
             ),
             const SizedBox(height: 8),
             Text(
-              'Rincian dikirim ke pelanggan untuk disetujui sebelum kamu '
+              'Rincian dikirim ke pelanggan untuk disetujui sebelum Anda '
               'mulai melakukan perbaikan.',
               style: _kecil,
             ),

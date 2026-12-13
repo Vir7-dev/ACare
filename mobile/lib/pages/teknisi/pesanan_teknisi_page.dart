@@ -184,8 +184,8 @@ class _TabJadwalState extends State<_TabJadwal> {
                 Padding(
                   padding: const EdgeInsets.only(top: 60),
                   child: Text(
-                    'Belum ada jadwal.\nPelanggan yang pernah kamu layani bisa '
-                    'menjadwalkan servis lagi denganmu.',
+                    'Belum ada jadwal.\nPelanggan yang pernah Anda layani bisa '
+                    'menjadwalkan servis lagi dengan Anda.',
                     textAlign: TextAlign.center,
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 12,
@@ -228,7 +228,7 @@ class _TabJadwalState extends State<_TabJadwal> {
       color: AppColors.teksSamar,
     );
     final (label, warna, latar) = j.menungguJawaban
-        ? ('Menunggu jawabanmu', AppColors.kuning, AppColors.kuningMuda)
+        ? ('Menunggu jawaban Anda', AppColors.kuning, AppColors.kuningMuda)
         : j.sudahDibayar
         ? ('Sudah dibayar', AppColors.hijau, AppColors.hijauMuda)
         : ('Menunggu pembayaran', AppColors.kuning, AppColors.kuningMuda);
@@ -457,7 +457,7 @@ class _TabRiwayatState extends State<_TabRiwayat> {
           children: [
             Row(
               children: [
-                _Ringkasan('Order Selesai', '${semua.length}'),
+                _Ringkasan('Pesanan Selesai', '${semua.length}'),
                 const SizedBox(width: 8),
                 _Ringkasan('Rating', rataRating),
                 const SizedBox(width: 8),

@@ -98,7 +98,7 @@ const List<Layanan> katalogBawaan = [
   ),
   Layanan(
     nama: 'Cek AC',
-    deskripsi: 'Pemeriksaan kondisi AC oleh teknisi, cocok bila kamu belum tahu masalahnya atau sekadar ingin memastikan AC dalam kondisi baik.',
+    deskripsi: 'Pemeriksaan kondisi AC oleh teknisi, cocok bila Anda belum tahu masalahnya atau sekadar ingin memastikan AC dalam kondisi baik.',
     harga: 50000,
     durasiMenit: 30,
     ikon: Icons.fact_check_outlined,

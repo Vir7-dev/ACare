@@ -130,7 +130,7 @@ void main() {
     expect(
       find.text(
         'Biaya perbaikan bisa bertambah setelah diagnosis dan perlu '
-        'persetujuanmu',
+        'persetujuan Anda',
       ),
       findsOneWidget,
     );

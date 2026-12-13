@@ -10,6 +10,7 @@ import '../../services/perangkat.dart';
 import '../../services/sesi_pengguna.dart';
 import '../../services/teknisi_service.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/auth_text_field.dart';
 import '../../widgets/profil_bersama.dart';
 import '../role_select_page.dart';
 import '../umum/pusat_bantuan_page.dart';
@@ -183,7 +184,7 @@ class _KelolaProfilTeknisiPageState extends State<KelolaProfilTeknisiPage> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Keluar dari akun?'),
-        content: const Text('Kamu harus masuk lagi untuk memakai ACare.'),
+        content: const Text('Anda harus masuk lagi untuk memakai ACare.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -434,12 +435,20 @@ class _DialogKataSandiRekeningState extends State<_DialogKataSandiRekening> {
             obscureText: !_tampil,
             autofocus: true,
             onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              labelText: 'Kata sandi',
+            decoration: gayaKolom(
+              label: 'Kata sandi',
               suffixIcon: IconButton(
-                tooltip: _tampil ? 'Sembunyikan' : 'Tampilkan',
+                tooltip: _tampil
+                    ? 'Sembunyikan kata sandi'
+                    : 'Tampilkan kata sandi',
                 onPressed: () => setState(() => _tampil = !_tampil),
-                icon: Icon(_tampil ? Icons.visibility_off : Icons.visibility),
+                icon: Icon(
+                  _tampil
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  color: AppColors.teksSamar,
+                  size: 20,
+                ),
               ),
             ),
           ),

@@ -86,7 +86,7 @@ class ServerPalsu {
     {
       'id': 5,
       'nama': 'Cek AC',
-      'deskripsi': 'Pemeriksaan kondisi AC oleh teknisi, cocok bila kamu belum tahu masalahnya atau sekadar ingin memastikan AC dalam kondisi baik.',
+      'deskripsi': 'Pemeriksaan kondisi AC oleh teknisi, cocok bila Anda belum tahu masalahnya atau sekadar ingin memastikan AC dalam kondisi baik.',
       'harga': 50000,
       'estimasi_durasi': 30,
       'bisa_biaya_tambahan': true,
@@ -559,7 +559,7 @@ class ServerPalsu {
         case 'terima':
           if (bentrokSaatTerima) {
             return _json(409, {
-              'message': 'Jadwal ini bertabrakan dengan jadwalmu yang lain.',
+              'message': 'Jadwal ini bertabrakan dengan jadwal Anda yang lain.',
               'kode': 'bentrok_jadwal',
             });
           }
@@ -1097,21 +1097,21 @@ class ServerPalsu {
         }
         if (a['status_akun'] != 'aktif') {
           return _json(403, {
-            'message': 'Akun kamu diblokir. Hubungi Pusat Bantuan ACare.',
+            'message': 'Akun Anda diblokir. Hubungi Pusat Bantuan ACare.',
             'kode': 'akun_diblokir',
           });
         }
         final t = a['teknisi'] as Map<String, dynamic>?;
         if (t != null && t['status_verifikasi'] == 'ditolak') {
           return _json(403, {
-            'message': 'Pendaftaran kamu ditolak Admin.',
+            'message': 'Pendaftaran Anda ditolak Admin.',
             'kode': 'verifikasi_ditolak',
             'alasan': t['alasan_penolakan'],
           });
         }
         if (t != null && t['status_verifikasi'] != 'terverifikasi') {
           return _json(403, {
-            'message': 'Akun kamu belum diverifikasi oleh Admin.',
+            'message': 'Akun Anda belum diverifikasi oleh Admin.',
             'kode': 'belum_terverifikasi',
           });
         }
@@ -1125,7 +1125,7 @@ class ServerPalsu {
     if (saya == null) return _json(401, {'message': 'Unauthenticated.'});
     if (saya['status_akun'] != 'aktif') {
       return _json(403, {
-        'message': 'Akun kamu diblokir. Hubungi Pusat Bantuan ACare.',
+        'message': 'Akun Anda diblokir. Hubungi Pusat Bantuan ACare.',
         'kode': 'akun_diblokir',
       });
     }
@@ -1145,7 +1145,7 @@ class ServerPalsu {
 
       case 'POST /keluar':
         token.removeWhere((k, v) => r.headers['Authorization'] == 'Bearer $k');
-        return _json(200, {'message': 'Kamu sudah keluar.'});
+        return _json(200, {'message': 'Anda sudah keluar.'});
 
       case 'GET /saya':
         return _json(200, {'data': _publik(saya)});
@@ -1321,7 +1321,7 @@ class ServerPalsu {
         }
         if (p['ulasan'] != null) {
           return _json(409, {
-            'message': 'Kamu sudah memberi ulasan untuk pesanan ini.',
+            'message': 'Anda sudah memberi ulasan untuk pesanan ini.',
             'kode': 'sudah_diulas',
           });
         }
@@ -1474,7 +1474,7 @@ class ServerPalsu {
       }
       if (bentrokSaatAjukan) {
         return _json(409, {
-          'message': 'Kamu sudah punya servis lain di waktu itu.',
+          'message': 'Anda sudah punya servis lain di waktu itu.',
           'kode': 'bentrok_jadwal',
         });
       }

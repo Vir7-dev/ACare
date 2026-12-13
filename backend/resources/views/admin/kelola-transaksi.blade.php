@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Kelola Transaksi - ACare Admin Portal')
+@section('title', 'Kelola Transaksi - Portal Admin ACare')
 
 @section('content')
 

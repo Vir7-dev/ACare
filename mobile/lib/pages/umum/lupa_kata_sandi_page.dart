@@ -166,7 +166,7 @@ class _LupaKataSandiPageState extends State<LupaKataSandiPage> {
             ),
             const SizedBox(height: 16),
             Text(
-              _kodeTerkirim ? 'Cek email kamu' : 'Atur ulang kata sandi',
+              _kodeTerkirim ? 'Cek email Anda' : 'Atur ulang kata sandi',
               textAlign: TextAlign.center,
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 20,
@@ -178,7 +178,7 @@ class _LupaKataSandiPageState extends State<LupaKataSandiPage> {
               _kodeTerkirim
                   ? 'Masukkan 6 digit kode yang kami kirim ke '
                         '${_email.text.trim()}, lalu buat kata sandi baru.'
-                  : 'Masukkan email akunmu. Kami akan mengirim kode '
+                  : 'Masukkan email akun Anda. Kami akan mengirim kode '
                         'verifikasi untuk membuat kata sandi baru.',
               textAlign: TextAlign.center,
               style: GoogleFonts.plusJakartaSans(
@@ -237,11 +237,7 @@ class _LupaKataSandiPageState extends State<LupaKataSandiPage> {
             fontWeight: FontWeight.w700,
             letterSpacing: 8,
           ),
-          decoration: InputDecoration(
-            hintText: '••••••',
-            counterText: '',
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-          ),
+          decoration: gayaKolom(hint: '••••••', counterText: ''),
           validator: (v) =>
               (v ?? '').length == 6 ? null : 'Masukkan 6 digit kode verifikasi',
         ),

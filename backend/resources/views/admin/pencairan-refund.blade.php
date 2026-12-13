@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Pencairan & Refund - ACare Admin Portal')
+@section('title', 'Pencairan & Refund - Portal Admin ACare')
 
 @section('content')
 

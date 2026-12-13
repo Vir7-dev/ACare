@@ -17,7 +17,7 @@ class LayananSeeder extends Seeder
             ['Bongkar Pasang', 'Melayani pemasangan AC baru atau pemindahan dan bongkar pasang unit AC lama.', 100000, 45],
             // Layanan paling ringan untuk pelanggan yang belum tahu masalah AC-nya;
             // setelah pengecekan teknisi boleh mengajukan biaya perbaikan.
-            ['Cek AC', 'Pemeriksaan kondisi AC oleh teknisi, cocok bila kamu belum tahu masalahnya atau sekadar ingin memastikan AC dalam kondisi baik.', 50000, 30],
+            ['Cek AC', 'Pemeriksaan kondisi AC oleh teknisi, cocok bila Anda belum tahu masalahnya atau sekadar ingin memastikan AC dalam kondisi baik.', 50000, 30],
         ];
 
         foreach ($daftar as [$nama, $deskripsi, $harga, $durasi]) {

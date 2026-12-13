@@ -83,7 +83,7 @@ class AutentikasiController extends Controller
         }
 
         return response()->json([
-            'message' => 'Pendaftaran berhasil. Akun kamu menunggu verifikasi Admin.',
+            'message' => 'Pendaftaran berhasil. Akun Anda menunggu verifikasi Admin.',
             'pengguna' => new PenggunaResource($pengguna->load('teknisi')),
         ], 201);
     }
@@ -126,7 +126,7 @@ class AutentikasiController extends Controller
 
         if (! $pengguna->isAktif()) {
             return $this->tolak(403, 'akun_diblokir',
-                'Akun kamu diblokir. Hubungi Pusat Bantuan ACare.');
+                'Akun Anda diblokir. Hubungi Pusat Bantuan ACare.');
         }
 
         if ($pengguna->role === Pengguna::ROLE_TEKNISI) {
@@ -134,13 +134,13 @@ class AutentikasiController extends Controller
 
             if ($teknisi?->status_verifikasi === 'ditolak') {
                 return $this->tolak(403, 'verifikasi_ditolak',
-                    'Pendaftaran kamu ditolak Admin.', ['alasan' => $teknisi->alasan_penolakan]);
+                    'Pendaftaran Anda ditolak Admin.', ['alasan' => $teknisi->alasan_penolakan]);
             }
 
             if (! $teknisi?->isTerverifikasi()) {
                 return $this->tolak(403, 'belum_terverifikasi',
-                    'Akun kamu belum diverifikasi oleh Admin. Kami akan mengirim notifikasi '
-                    .'setelah dokumenmu selesai diperiksa.');
+                    'Akun Anda belum diverifikasi oleh Admin. Kami akan mengirim notifikasi '
+                    .'setelah dokumen Anda selesai diperiksa.');
             }
         }
 
@@ -160,7 +160,7 @@ class AutentikasiController extends Controller
             $token->delete();
         }
 
-        return response()->json(['message' => 'Kamu sudah keluar.']);
+        return response()->json(['message' => 'Anda sudah keluar.']);
     }
 
     private function tolak(int $status, string $kode, string $pesan, array $tambahan = []): JsonResponse

@@ -11,6 +11,7 @@ import '../../theme/app_colors.dart';
 import '../../services/api_client.dart';
 import '../../services/auth_service.dart';
 import '../../services/order_service.dart';
+import '../../widgets/pratinjau_gambar.dart';
 import '../../widgets/indikator_tombol.dart';
 
 class PengaduanPage extends StatefulWidget {
@@ -34,7 +35,7 @@ class _PengaduanPageState extends State<PengaduanPage> {
 
   static const _jenisSistem = [
     'Gagal Bayar',
-    'Aplikasi Error / Force Close',
+    'Aplikasi Galat / Tertutup Sendiri',
     'Notifikasi Tidak Muncul',
     'Lainnya',
   ];
@@ -209,7 +210,8 @@ class _PengaduanPageState extends State<PengaduanPage> {
                   child: _KategoriAduan(
                     ikon: Icons.smartphone_outlined,
                     judul: 'Sistem & Aplikasi',
-                    keterangan: 'Gagal bayar, bug voucher, force close',
+                    keterangan:
+                        'Gagal bayar, notifikasi, aplikasi tertutup sendiri',
                     dipilih: !_layananTeknisi,
                     onTap: () => setState(() {
                       _layananTeknisi = false;
@@ -421,7 +423,7 @@ class _PengaduanPageState extends State<PengaduanPage> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Tim Acare akan memproses aduanmu, memverifikasi riwayat GPS & rekaman kerja.',
+                        'Tim ACare akan memproses aduan Anda, memverifikasi riwayat GPS & rekaman kerja.',
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 11,
                           color: Colors.black54,
@@ -477,7 +479,7 @@ class _PengaduanPageState extends State<PengaduanPage> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Laporanmu terlindungi dan ditangani secara rahasia oleh Tim Acare.',
+                  'Laporan Anda terlindungi dan ditangani secara rahasia oleh Tim ACare.',
                   textAlign: TextAlign.center,
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 11,
@@ -636,7 +638,7 @@ class _KartuPesananTerkait extends StatelessWidget {
                     const SizedBox(width: 4),
                     Flexible(
                       child: Text(
-                        'Teknisi: ${pesanan.namaTeknisi} (Rating 4.9)',
+                        'Teknisi: ${pesanan.namaTeknisi}',
                         style: GoogleFonts.plusJakartaSans(fontSize: 11),
                       ),
                     ),
@@ -755,40 +757,52 @@ class _SlotBukti extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Image.memory(
-              berkas!.data,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => const Center(
-                child: Icon(Icons.image_outlined, color: AppColors.biruTua),
-              ),
+            GambarKecil(
+              data: berkas!.data,
+              judul: berkas!.nama.isEmpty ? 'Bukti pendukung' : berkas!.nama,
+              sudut: 0,
             ),
             Positioned(
               left: 0,
               right: 0,
               bottom: 0,
-              child: Container(
-                color: Colors.black54,
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                child: Text(
-                  '${berkas!.nama}\n${berkas!.ukuranLabel}',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 11,
-                    color: Colors.white,
+              child: IgnorePointer(
+                child: Container(
+                  color: Colors.black54,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 2,
+                  ),
+                  child: Text(
+                    '${berkas!.nama}\n${berkas!.ukuranLabel}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
               ),
             ),
+            // Area sentuh 32 px (ikon kecil, tapi mudah diketuk).
             Positioned(
-              right: 2,
-              top: 2,
-              child: InkWell(
-                onTap: onHapus,
-                child: const CircleAvatar(
-                  radius: 8,
-                  backgroundColor: Colors.black87,
-                  child: Icon(Icons.close, size: 10, color: Colors.white),
+              right: 0,
+              top: 0,
+              child: Semantics(
+                button: true,
+                label: 'Hapus foto',
+                child: InkWell(
+                  onTap: onHapus,
+                  customBorder: const CircleBorder(),
+                  child: const Padding(
+                    padding: EdgeInsets.all(4),
+                    child: CircleAvatar(
+                      radius: 12,
+                      backgroundColor: Colors.black87,
+                      child: Icon(Icons.close, size: 14, color: Colors.white),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -815,7 +829,7 @@ class _SlotBukti extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                'Slot 2 Kosong',
+                'Foto tambahan',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 11,
                   color: AppColors.teksNonaktif,

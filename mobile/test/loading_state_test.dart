@@ -241,7 +241,7 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    await tester.tap(find.text('Selesai & Upload Bukti Kerja'));
+    await tester.tap(find.text('Selesai & Unggah Bukti Kerja'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sebelum'));
     await tester.pumpAndSettle();
@@ -249,7 +249,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Pipa dilas.');
     await tester.pump();
-    await tester.tap(find.text('Konfirmasi & Selesaikan Order'));
+    await tester.tap(find.text('Konfirmasi & Selesaikan Pesanan'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Mengunggah bukti...'), findsOneWidget);

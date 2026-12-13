@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../services/api_client.dart';
 import '../theme/app_colors.dart';
+import 'pratinjau_gambar.dart';
 
 /// Foto dari disk privat server (butuh token), misal foto kondisi AC.
 /// Diketuk untuk dilihat penuh.
@@ -12,7 +13,15 @@ class FotoServer extends StatefulWidget {
   final String path;
   final double ukuran;
 
-  const FotoServer({super.key, required this.path, this.ukuran = 72});
+  /// Judul di layar pratinjau.
+  final String judul;
+
+  const FotoServer({
+    super.key,
+    required this.path,
+    this.ukuran = 72,
+    this.judul = 'Foto kondisi AC',
+  });
 
   @override
   State<FotoServer> createState() => _FotoServerState();
@@ -21,13 +30,8 @@ class FotoServer extends StatefulWidget {
 class _FotoServerState extends State<FotoServer> {
   late final Future<Uint8List> _bytes = ApiClient.unduh(widget.path);
 
-  void _lihat(Uint8List bytes) => showDialog<void>(
-    context: context,
-    builder: (_) => Dialog(
-      insetPadding: const EdgeInsets.all(16),
-      child: InteractiveViewer(child: Image.memory(bytes)),
-    ),
-  );
+  void _lihat(Uint8List bytes) =>
+      lihatGambar(context, bytes, judul: widget.judul);
 
   @override
   Widget build(BuildContext context) {

@@ -110,8 +110,8 @@ class _MasukPageState extends State<MasukPage> with PantauForm<MasukPage> {
       case HasilLogin.belumTerverifikasi:
         await _dialog(
           'Akun belum diverifikasi',
-          'Akun kamu belum diverifikasi oleh Admin. Kami akan mengirim '
-              'notifikasi setelah dokumenmu selesai diperiksa.',
+          'Akun Anda belum diverifikasi oleh Admin. Kami akan mengirim '
+              'notifikasi setelah dokumen Anda selesai diperiksa.',
         );
         return;
       case HasilLogin.ditolak:
@@ -119,21 +119,26 @@ class _MasukPageState extends State<MasukPage> with PantauForm<MasukPage> {
         await _dialog(
           'Pendaftaran ditolak',
           alasan.isEmpty
-              ? 'Pendaftaran kamu ditolak Admin. Hubungi Pusat Bantuan '
+              ? 'Pendaftaran Anda ditolak Admin. Hubungi Pusat Bantuan '
                     'untuk informasi lebih lanjut.'
-              : 'Pendaftaran kamu ditolak Admin dengan alasan:\n\n"$alasan"',
+              : 'Pendaftaran Anda ditolak Admin dengan alasan:\n\n"$alasan"',
         );
         return;
       case HasilLogin.berhasil:
         break;
     }
     if (!mounted) return;
-    Navigator.of(context).pushReplacement(
+    // Buang pilih peran dan halaman masuk dari stack: Beranda harus jadi
+    // halaman pertama. Alur yang kembali ke "halaman pertama" (batal mencari
+    // teknisi, selesai bayar) dan tombol back di Beranda tidak boleh membuka
+    // pilih peran lagi.
+    Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(
         builder: (_) => widget.role == UserRole.teknisi
             ? const TeknisiShell()
             : const MainShell(),
       ),
+      (_) => false,
     );
   }
 
@@ -200,7 +205,7 @@ class _MasukPageState extends State<MasukPage> with PantauForm<MasukPage> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Login untuk melanjutkan akun anda',
+                              'Masuk untuk melanjutkan ke akun Anda',
                               style: GoogleFonts.plusJakartaSans(fontSize: 12),
                             ),
                             const SizedBox(height: 28),
@@ -246,7 +251,7 @@ class _MasukPageState extends State<MasukPage> with PantauForm<MasukPage> {
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
                                   Text(
-                                    'Belum Punya akun? ',
+                                    'Belum punya akun? ',
                                     style: GoogleFonts.plusJakartaSans(
                                       fontSize: 12,
                                       color: AppColors.teksSamar,

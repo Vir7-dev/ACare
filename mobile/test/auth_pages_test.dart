@@ -95,4 +95,26 @@ void main() {
 
     expect(find.text('Kata sandi tidak sama'), findsOneWidget);
   });
+
+  testWidgets('Daftar: Syarat dan Ketentuan serta Kebijakan Privasi bisa '
+      'dibuka', (tester) async {
+    ukuranHp(tester);
+    await tester.pumpWidget(const MaterialApp(home: DaftarPage()));
+
+    final syarat = find.widgetWithText(TextButton, 'Syarat dan Ketentuan');
+    await tester.ensureVisible(syarat);
+    await tester.tap(syarat);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.textContaining('dalam 5 menit'), findsOneWidget);
+    await tester.tap(find.text('Tutup'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(TextButton, 'Kebijakan Privasi'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Data yang dikumpulkan'), findsOneWidget);
+    await tester.tap(find.text('Tutup'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+  });
 }

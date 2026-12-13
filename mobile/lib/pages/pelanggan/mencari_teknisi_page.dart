@@ -49,7 +49,7 @@ class _MencariTeknisiPageState extends State<MencariTeknisiPage> {
           const SnackBar(
             content: Text(
               'Belum ada teknisi yang tersedia. Pesanan dibatalkan dan biaya '
-              'awal bisa kamu ajukan refund dari Riwayat.',
+              'awal bisa Anda ajukan refund dari Riwayat.',
             ),
           ),
         );
@@ -125,7 +125,7 @@ class _MencariTeknisiPageState extends State<MencariTeknisiPage> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Mencocokan teknisi yang tersedia\ndi sekitar anda',
+                'Mencocokkan teknisi yang tersedia\ndi sekitar Anda',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.plusJakartaSans(fontSize: 14),
               ),
@@ -234,7 +234,7 @@ class _RingkasanBiaya extends StatelessWidget {
                 ikon: Icons.schedule,
                 judul: 'Estimasi Kedatangan',
                 nilai: '15 - 20 Menit',
-                catatan: 'Berdasarkan lokasi anda',
+                catatan: 'Berdasarkan lokasi Anda',
               ),
             ),
             const VerticalDivider(width: 24, color: AppColors.garis),
@@ -367,7 +367,7 @@ class _DialogBatal extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Apakah kamu yakin ingin membatalkan pencarian teknisi? Pencarian teknisi yang sedang berlangsung akan dihentikan.',
+              'Apakah Anda yakin ingin membatalkan pencarian teknisi? Pencarian teknisi yang sedang berlangsung akan dihentikan.',
               textAlign: TextAlign.center,
               style: GoogleFonts.plusJakartaSans(fontSize: 13),
             ),
@@ -378,21 +378,22 @@ class _DialogBatal extends StatelessWidget {
                   child: OutlinedButton(
                     onPressed: () => Navigator.of(context).pop(false),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.biruTua,
-                      side: const BorderSide(color: AppColors.biruTua),
+                      foregroundColor: AppColors.teks,
+                      side: const BorderSide(color: AppColors.garis),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: const Text('Kembali'),
+                    child: const Text('Batal'),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: ElevatedButton(
                     onPressed: () => Navigator.of(context).pop(true),
+                    // Aksi berbahaya: merah, sama dengan dialog lain.
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.biruTua,
+                      backgroundColor: AppColors.merah,
                       foregroundColor: Colors.white,
                       elevation: 0,
                       shape: RoundedRectangleBorder(

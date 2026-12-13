@@ -63,7 +63,7 @@ class _RingkasanPembayaranPageState extends State<RingkasanPembayaranPage> {
           nominal: dibuat.biayaAwal,
           keterangan: 'Biaya awal ${pesanan.layanan.nama}',
           pesanBerhasil:
-              'Terima kasih, pembayaran kamu sudah kami terima. Kami carikan '
+              'Terima kasih, pembayaran Anda sudah kami terima. Kami carikan '
               'teknisi terdekat sekarang.',
         ),
       ),
@@ -159,7 +159,7 @@ class _RingkasanPembayaranPageState extends State<RingkasanPembayaranPage> {
                   Expanded(
                     child: Text(
                       'Biaya perbaikan bisa bertambah setelah diagnosis dan '
-                      'perlu persetujuanmu',
+                      'perlu persetujuan Anda',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 11,
                         color: AppColors.kuning,
@@ -215,7 +215,7 @@ class _RingkasanPembayaranPageState extends State<RingkasanPembayaranPage> {
           const SizedBox(height: 6),
           Text(
             'Teknisi dicari setelah biaya awal dibayar. Jika ada perbaikan '
-            'tambahan, rinciannya dikirim untuk kamu setujui dan dibayar '
+            'tambahan, rinciannya dikirim untuk Anda setujui dan dibayar '
             'setelah pekerjaan selesai.',
             style: GoogleFonts.plusJakartaSans(
               fontSize: 11,

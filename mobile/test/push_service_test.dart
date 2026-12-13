@@ -82,7 +82,7 @@ void main() {
     final awal = NotifikasiService.instance.belumDibaca;
     NotifikasiService.instance.tambah(
       'Pesanan selesai',
-      'Beri ulasan untuk teknisimu.',
+      'Beri ulasan untuk teknisi Anda.',
       TipeNotifikasi.pesanan,
     );
 

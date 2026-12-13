@@ -33,9 +33,9 @@ class EmailTesTest extends TestCase
 
     public function test_isi_email_memuat_nama_dan_pesan(): void
     {
-        $html = (new NotifikasiAcareMail('Dina', 'Kode verifikasi kamu 123456.'))->render();
+        $html = (new NotifikasiAcareMail('Dina', 'Kode verifikasi Anda 123456.'))->render();
 
         $this->assertStringContainsString('Halo, Dina', $html);
-        $this->assertStringContainsString('Kode verifikasi kamu 123456.', $html);
+        $this->assertStringContainsString('Kode verifikasi Anda 123456.', $html);
     }
 }

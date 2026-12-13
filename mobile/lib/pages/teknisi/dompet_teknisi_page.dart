@@ -89,7 +89,7 @@ class _DompetTeknisiPageState extends State<DompetTeknisiPage> {
         title: const Text('Pengajuan terkirim'),
         content: Text(
           'Pengajuan pencairan ${rupiah(nominal)} menunggu diproses Admin. '
-          'Kamu akan menerima notifikasi setelah dana ditransfer.',
+          'Anda akan menerima notifikasi setelah dana ditransfer.',
         ),
         actions: [
           TextButton(

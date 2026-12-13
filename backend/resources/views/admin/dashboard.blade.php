@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Beranda - ACare Admin Portal')
+@section('title', 'Beranda - Portal Admin ACare')
 
 @section('content')
 
@@ -117,6 +117,13 @@ function initDashboard() {
             return status === 'Selesai' ? 'Berhasil' : status;
         },
 
+        // Total per status pada periode aktif (ditampilkan di legenda, jadi
+        // grafik tidak hanya dibaca dari warna).
+        jumlah: function (kunci) {
+            var d = this.data.grafik[kunci] || [];
+            return d.reduce(function (a, b) { return a + Number(b || 0); }, 0);
+        },
+
         gambarGrafik: function () {
             var kanvas = this.$refs.kanvasGrafik;
             if (!kanvas || typeof Chart === 'undefined') {
@@ -138,9 +145,9 @@ function initDashboard() {
                 data: {
                     labels: d.labels,
                     datasets: [
-                        { label: 'Selesai', data: d.selesai, backgroundColor: '#0472FD', barPercentage: 0.6, categoryPercentage: 0.7 },
-                        { label: 'Berlangsung', data: d.berlangsung, backgroundColor: '#F59E0B', barPercentage: 0.6, categoryPercentage: 0.7 },
-                        { label: 'Dibatalkan', data: d.dibatalkan, backgroundColor: '#F43F5E', barPercentage: 0.6, categoryPercentage: 0.7 }
+                        { label: 'Selesai', data: d.selesai, backgroundColor: '#0472FD', barPercentage: 0.6, categoryPercentage: 0.7, borderColor: '#FFFFFF', borderWidth: { top: 2 } },
+                        { label: 'Berlangsung', data: d.berlangsung, backgroundColor: '#F59E0B', barPercentage: 0.6, categoryPercentage: 0.7, borderColor: '#FFFFFF', borderWidth: { top: 2 } },
+                        { label: 'Dibatalkan', data: d.dibatalkan, backgroundColor: '#F43F5E', barPercentage: 0.6, categoryPercentage: 0.7, borderColor: '#FFFFFF', borderWidth: { top: 2 } }
                     ]
                 },
                 options: {
@@ -323,13 +330,14 @@ function initDashboard() {
                     <p class="text-sm text-slate-500 mt-0.5">Pesanan selesai, berlangsung, dan dibatalkan.</p>
                 </div>
                 <div class="flex items-center gap-5 text-xs font-medium text-slate-700">
-                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-brand block"></span>Selesai</span>
-                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-amber-500 block"></span>Berlangsung</span>
-                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-rose-500 block"></span>Dibatalkan</span>
+                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-brand block"></span>Selesai <strong class="text-navy" x-text="angka(jumlah('selesai'))"></strong></span>
+                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-amber-500 block"></span>Berlangsung <strong class="text-navy" x-text="angka(jumlah('berlangsung'))"></strong></span>
+                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-rose-500 block"></span>Dibatalkan <strong class="text-navy" x-text="angka(jumlah('dibatalkan'))"></strong></span>
                 </div>
             </div>
             <div class="relative h-72">
-                <canvas x-ref="kanvasGrafik"></canvas>
+                <canvas x-ref="kanvasGrafik" role="img"
+                        :aria-label="'Grafik pesanan: ' + jumlah('selesai') + ' selesai, ' + jumlah('berlangsung') + ' berlangsung, ' + jumlah('dibatalkan') + ' dibatalkan.'"></canvas>
             </div>
         </div>
     </div>

@@ -77,7 +77,7 @@ class _RoleSelectPageState extends State<RoleSelectPage> {
                     _RoleCard(
                       icon: Icons.person_outline,
                       title: UserRole.pelanggan.label,
-                      subtitle: 'Pesan dan pantau servis AC kamu',
+                      subtitle: 'Pesan dan pantau servis AC Anda',
                       selected: _pilihan == UserRole.pelanggan,
                       onTap: () =>
                           setState(() => _pilihan = UserRole.pelanggan),

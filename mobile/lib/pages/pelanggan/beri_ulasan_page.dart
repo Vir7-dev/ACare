@@ -59,7 +59,7 @@ class _BeriUlasanPageState extends State<BeriUlasanPage> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Terima kasih, ulasanmu sudah terkirim')),
+        const SnackBar(content: Text('Terima kasih, ulasan Anda sudah terkirim')),
       );
       Navigator.of(context).pop(true);
     } on ApiException catch (e) {
@@ -284,7 +284,7 @@ class _BeriUlasanPageState extends State<BeriUlasanPage> {
               children: [
                 const SizedBox(height: 6),
                 Text(
-                  'Bagaimana kepuasanmu terhadap\nhasil servis teknisi?',
+                  'Bagaimana kepuasan Anda terhadap\nhasil servis teknisi?',
                   textAlign: TextAlign.center,
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 16,
@@ -366,7 +366,7 @@ class _BeriUlasanPageState extends State<BeriUlasanPage> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Apa yang paling kamu sukai?',
+                      'Apa yang paling Anda sukai?',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -421,7 +421,7 @@ class _BeriUlasanPageState extends State<BeriUlasanPage> {
                   onChanged: (_) => setState(() {}),
                   style: const TextStyle(fontSize: 12),
                   decoration: InputDecoration(
-                    hintText: 'Ceritakan pengalamanmu...',
+                    hintText: 'Ceritakan pengalaman Anda...',
                     hintStyle: const TextStyle(fontSize: 12),
                     counterText: '',
                     filled: true,
@@ -486,7 +486,7 @@ class _BeriUlasanPageState extends State<BeriUlasanPage> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Ulasanmu membantu teknisi kami berkembang & meningkatkan kualitas layanan.',
+                  'Ulasan Anda membantu teknisi kami berkembang & meningkatkan kualitas layanan.',
                   textAlign: TextAlign.center,
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 11,

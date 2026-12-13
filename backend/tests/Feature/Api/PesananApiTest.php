@@ -207,7 +207,7 @@ class PesananApiTest extends TestCase
     {
         $this->getJson('/api/pesanan')
             ->assertUnauthorized()
-            ->assertJson(['message' => 'Sesi kamu sudah berakhir. Silakan masuk lagi.']);
+            ->assertJson(['message' => 'Sesi Anda sudah berakhir. Silakan masuk lagi.']);
     }
 
     public function test_unit_ac_berbeda_disimpan_per_unit(): void

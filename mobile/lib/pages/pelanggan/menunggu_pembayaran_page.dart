@@ -40,7 +40,7 @@ class MenungguPembayaranPage extends StatefulWidget {
     required this.metode,
     required this.nominal,
     required this.keterangan,
-    this.pesanBerhasil = 'Terima kasih, pembayaran kamu sudah kami terima.',
+    this.pesanBerhasil = 'Terima kasih, pembayaran Anda sudah kami terima.',
   });
 
   @override
@@ -260,7 +260,7 @@ class _MenungguPembayaranPageState extends State<MenungguPembayaranPage> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(
-                'Pilih ${widget.metode.label.toLowerCase()} yang ingin kamu pakai.',
+                'Pilih ${widget.metode.label.toLowerCase()} yang ingin Anda pakai.',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 12,
                   color: AppColors.teksSamar,
@@ -307,7 +307,7 @@ class _MenungguPembayaranPageState extends State<MenungguPembayaranPage> {
   }
 
   static String _petunjukSingkat(String? jenis) => switch (jenis) {
-    'ewallet' => 'Selesaikan pembayaran di aplikasi e-wallet kamu.',
+    'ewallet' => 'Selesaikan pembayaran di aplikasi e-wallet Anda.',
     'va' => 'Transfer ke nomor virtual account di bawah.',
     _ => 'Silakan pindai kode QRIS di bawah.',
   };

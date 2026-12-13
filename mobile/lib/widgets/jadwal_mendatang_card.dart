@@ -75,7 +75,7 @@ class _JadwalMendatangCardState extends State<JadwalMendatangCard> {
           nominal: p.biayaAwal,
           keterangan: 'Biaya awal ${p.layanan.nama} (jadwal)',
           pesanBerhasil:
-              'Pembayaran diterima. Jadwal servismu sudah pasti, kami '
+              'Pembayaran diterima. Jadwal servis Anda sudah pasti, kami '
               'ingatkan H-1 dan 1 jam sebelumnya.',
         ),
       ),
@@ -99,7 +99,7 @@ class _JadwalMendatangCardState extends State<JadwalMendatangCard> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Tidak'),
+            child: const Text('Batal'),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
@@ -182,40 +182,82 @@ class _JadwalMendatangCardState extends State<JadwalMendatangCard> {
               ),
             ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          // Pola tombol sama dengan kartu Riwayat: satu baris, lebar sama,
+          // sudut 12. Aksi berbahaya di kiri, aksi utama (Bayar) di kanan.
+          Row(
             children: [
-              if (p.perluBayarJadwal)
-                FilledButton.icon(
-                  key: const Key('bayar-jadwal'),
-                  onPressed: _bayar,
-                  icon: const Icon(Icons.payments_outlined, size: 18),
-                  label: const Text('Bayar'),
-                ),
-              if (p.statusServer == 'terjadwal' && t != null)
-                OutlinedButton.icon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          ChatTeknisiPage(teknisi: t, idPesanan: p.id!),
-                    ),
+              Expanded(
+                child: OutlinedButton(
+                  key: const Key('batal-jadwal'),
+                  onPressed: _membatalkan ? null : _batalkan,
+                  style: _gayaGaris(AppColors.merah),
+                  child: Text(
+                    _membatalkan ? 'Membatalkan...' : 'Batalkan',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  icon: const Icon(Icons.chat_bubble_outline, size: 18),
-                  label: const Text('Chat'),
                 ),
-              TextButton(
-                key: const Key('batal-jadwal'),
-                onPressed: _membatalkan ? null : _batalkan,
-                style: TextButton.styleFrom(foregroundColor: AppColors.merah),
-                child: Text(_membatalkan ? 'Membatalkan...' : 'Batalkan'),
               ),
+              if (p.statusServer == 'terjadwal' && t != null) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: _gayaGaris(AppColors.teks),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            ChatTeknisiPage(teknisi: t, idPesanan: p.id!),
+                      ),
+                    ),
+                    icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                    label: const Text('Chat'),
+                  ),
+                ),
+              ],
+              if (p.perluBayarJadwal) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton.icon(
+                    key: const Key('bayar-jadwal'),
+                    onPressed: _bayar,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.biru,
+                      minimumSize: const Size(0, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      textStyle: _teksTombol,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    icon: const Icon(Icons.payments_outlined, size: 18),
+                    label: const Text('Bayar'),
+                  ),
+                ),
+              ],
             ],
           ),
         ],
       ),
     );
   }
+
+  static final _teksTombol = GoogleFonts.plusJakartaSans(
+    fontSize: 13,
+    fontWeight: FontWeight.w600,
+  );
+
+  /// Tombol bergaris seperti di kartu Riwayat; [warna] untuk teks & ikon.
+  ButtonStyle _gayaGaris(Color warna) => OutlinedButton.styleFrom(
+    foregroundColor: warna,
+    minimumSize: const Size(0, 44),
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    side: BorderSide(
+      color: warna == AppColors.merah ? AppColors.merahMuda : AppColors.garis,
+      width: warna == AppColors.merah ? 1.5 : 1,
+    ),
+    textStyle: _teksTombol,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+  );
 
   Widget _baris(IconData ikon, String teks) => Padding(
     padding: const EdgeInsets.only(top: 4),

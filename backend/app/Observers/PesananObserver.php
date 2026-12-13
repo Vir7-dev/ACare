@@ -20,7 +20,7 @@ class PesananObserver
         if ($p->wasChanged('id_teknisi_ditawari') && $p->id_teknisi_ditawari) {
             $this->pemberitahu->kirim(
                 (int) $p->id_teknisi_ditawari, 'tawaran', 'Pesanan masuk!',
-                $this->namaLayanan($p).' di '.($p->lokasi?->label_alamat ?: 'dekatmu')
+                $this->namaLayanan($p).' di '.($p->lokasi?->label_alamat ?: 'dekat Anda')
                     .'. Jawab dalam '.Pesanan::BATAS_TAWARAN_DETIK.' detik.',
                 $p,
             );
@@ -36,9 +36,9 @@ class PesananObserver
         match ($p->status_pesanan) {
             Pesanan::MENUJU_LOKASI => $p->terjadwal()
                 ? $this->kePelanggan($p, 'teknisi_berangkat', 'Teknisi berangkat',
-                    "{$teknisi} sedang menuju lokasimu sesuai jadwal.")
+                    "{$teknisi} sedang menuju lokasi Anda sesuai jadwal.")
                 : $this->kePelanggan($p, 'teknisi_ditemukan', 'Teknisi ditemukan',
-                    "{$teknisi} sedang menuju lokasimu."),
+                    "{$teknisi} sedang menuju lokasi Anda."),
             Pesanan::TIBA => $this->kePelanggan($p, 'teknisi_tiba', 'Teknisi sudah tiba',
                 "{$teknisi} sudah sampai di lokasi."),
             Pesanan::MENUNGGU_PERSETUJUAN_BIAYA => $this->kePelanggan($p, 'persetujuan_biaya', 'Rincian biaya perlu persetujuan',
@@ -48,7 +48,7 @@ class PesananObserver
             Pesanan::SELESAI => $this->selesai($p),
             Pesanan::DIBATALKAN => $p->alasan_pembatalan === Pesanan::ALASAN_TANPA_TEKNISI
                 ? $this->kePelanggan($p, 'tanpa_teknisi', 'Belum ada teknisi tersedia',
-                    'Pesanan dibatalkan otomatis. Dana kamu ditahan dan bisa diajukan refund.')
+                    'Pesanan dibatalkan otomatis. Dana Anda ditahan dan bisa diajukan refund.')
                 : null,
             default => null,
         };
@@ -74,7 +74,7 @@ class PesananObserver
                 $this->keTeknisi($p, 'pelunasan_diterima', 'Biaya perbaikan dibayar',
                     'Pelanggan sudah membayar. Lanjutkan perbaikan.');
                 $this->kePelanggan($p, 'pembayaran_berhasil', 'Pembayaran diterima',
-                    'Terima kasih! Teknisi mulai memperbaiki AC-mu.');
+                    'Terima kasih! Teknisi mulai memperbaiki AC Anda.');
             } else {
                 $this->keTeknisi($p, 'biaya_ditanggapi', 'Biaya perbaikan tidak dibayar',
                     'Lanjutkan pekerjaan dengan biaya awal saja.');
@@ -86,7 +86,7 @@ class PesananObserver
 
     private function selesai(Pesanan $p): void
     {
-        $this->kePelanggan($p, 'selesai', 'Pesanan selesai', 'Terima kasih! Beri ulasan untuk teknisimu.');
+        $this->kePelanggan($p, 'selesai', 'Pesanan selesai', 'Terima kasih! Beri ulasan untuk teknisi Anda.');
         $this->keTeknisi($p, 'pesanan_selesai', 'Pesanan selesai', 'Pendapatan pesanan '.$p->kode.' sudah masuk dompet.');
     }
 

@@ -58,7 +58,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Kirim Kode Verifikasi'));
     await tester.pumpAndSettle();
-    expect(find.text('Cek email kamu'), findsOneWidget);
+    expect(find.text('Cek email Anda'), findsOneWidget);
     expect(find.textContaining('Kirim ulang kode ('), findsOneWidget);
     expect(ServerPalsu.aktif.kodeReset['pelanggan@gmail.com'], isNotNull);
 
@@ -172,6 +172,14 @@ void main() {
     await tester.tap(unggah);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('pratinjau-foto-kondisi')), findsOneWidget);
+
+    // Ketuk gambar kecil -> tampil layar penuh, lalu tutup.
+    await tester.tap(find.byKey(const Key('pratinjau-foto-kondisi')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('pratinjau-gambar')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('tutup-pratinjau')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('pratinjau-gambar')), findsNothing);
 
     await tester.tap(find.byTooltip('Hapus foto'));
     await tester.pumpAndSettle();

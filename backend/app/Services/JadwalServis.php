@@ -147,7 +147,7 @@ class JadwalServis
         $unit = count($daftarUnit);
         $rentang = [$jadwal, $jadwal->copy()->addMinutes(self::durasiKerja($layanan, $unit) + Pesanan::CADANGAN_MENIT)];
         if ($bentrok = $this->bentrokPelanggan($pelanggan->id_pengguna, $rentang)) {
-            return [409, 'bentrok_jadwal', 'Waktu ini bertabrakan dengan pesananmu '.$bentrok->kode
+            return [409, 'bentrok_jadwal', 'Waktu ini bertabrakan dengan pesanan Anda '.$bentrok->kode
                 .($bentrok->terjadwal() ? ' pada '.self::teksWaktu($bentrok->jadwal_service) : ' yang sedang berjalan').'.'];
         }
         if ($this->bentrokTeknisi($teknisi->id_pengguna, $rentang)) {
@@ -205,7 +205,7 @@ class JadwalServis
                 return [409, 'jadwal_tidak_berlaku', 'Permintaan jadwal ini sudah tidak berlaku.'];
             }
             if ($this->bentrokTeknisi($teknisi->id_pengguna, $pesanan->rentangWaktu(), $pesanan->id_pesanan)) {
-                return [409, 'bentrok_jadwal', 'Kamu sudah punya jadwal lain di waktu itu.'];
+                return [409, 'bentrok_jadwal', 'Anda sudah punya jadwal lain di waktu itu.'];
             }
 
             // Bayar dalam 2 jam, dan paling lambat 1 jam sebelum jadwal.
@@ -332,7 +332,7 @@ class JadwalServis
             if (now()->gte($p->rentangWaktu()[1])) {
                 $this->batalkan($p, 'Teknisi tidak memulai pekerjaan sesuai jadwal');
                 $this->pemberitahu->kirim((int) $p->id_pelanggan, 'jadwal_batal', 'Jadwal dibatalkan',
-                    'Teknisi tidak datang sesuai jadwal. Dana kamu ditahan dan bisa diajukan refund.', $p);
+                    'Teknisi tidak datang sesuai jadwal. Dana Anda ditahan dan bisa diajukan refund.', $p);
 
                 return;
             }
