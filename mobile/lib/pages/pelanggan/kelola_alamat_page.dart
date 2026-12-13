@@ -59,6 +59,7 @@ class _KelolaAlamatPageState extends State<KelolaAlamatPage> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.merah),
             child: const Text('Hapus'),
           ),
         ],

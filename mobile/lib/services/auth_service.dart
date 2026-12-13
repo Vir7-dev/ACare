@@ -239,7 +239,7 @@ class AuthService {
       'email': email.trim().toLowerCase(),
     });
     return res['message'] as String? ??
-        'Kode verifikasi sudah dikirim ke email kamu.';
+        'Kode verifikasi sudah dikirim ke email Anda.';
   }
 
   /// Lupa kata sandi tahap 2: kode dari email + kata sandi baru.

@@ -29,7 +29,7 @@ class PusatBantuanPage extends StatefulWidget {
     Faq(
       'Apakah bisa memilih jadwal?',
       'Pesanan pertama langsung dicarikan teknisi. Setelah servis selesai, '
-          'kamu bisa menjadwalkan servis berikutnya dengan teknisi yang sama '
+          'Anda bisa menjadwalkan servis berikutnya dengan teknisi yang sama '
           'lewat tombol "Jadwalkan" di Riwayat (besok s.d. 30 hari, jam '
           '08.00–20.00 WIB).',
     ),
@@ -37,7 +37,7 @@ class PusatBantuanPage extends StatefulWidget {
       'Kenapa ada biaya tambahan?',
       'Biaya awal mencakup layanan yang dipilih. Bila teknisi menemukan '
           'kerusakan, rincian biaya perbaikan dikirim ke aplikasi. Biaya itu '
-          'hanya ditagih bila kamu menekan Setuju dalam 5 menit; bila ditolak, '
+          'hanya ditagih bila Anda menekan Setuju dalam 5 menit; bila ditolak, '
           'pesanan selesai dengan biaya awal saja.',
     ),
     Faq(
@@ -72,7 +72,7 @@ class PusatBantuanPage extends StatefulWidget {
     ),
     Faq(
       'Apa itu permintaan jadwal?',
-      'Pelanggan yang pernah kamu layani bisa menjadwalkan servis lagi. '
+      'Pelanggan yang pernah Anda layani bisa menjadwalkan servis lagi. '
           'Jawab di Pesanan > Terjadwal dalam 2 jam. Setelah pelanggan membayar, '
           '"Mulai Perjalanan" aktif sejak 2 jam sebelum jadwal.',
     ),

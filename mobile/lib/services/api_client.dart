@@ -208,7 +208,7 @@ class ApiClient {
     } catch (_) {
       throw const ApiException(
         status: 0,
-        pesan: 'Tidak bisa terhubung ke server. Periksa koneksi internet kamu.',
+        pesan: 'Tidak bisa terhubung ke server. Periksa koneksi internet Anda.',
       );
     }
 
@@ -252,8 +252,8 @@ class ApiClient {
   }
 
   static String _pesanUmum(int status) => switch (status) {
-    401 => 'Sesi kamu sudah berakhir. Silakan masuk lagi.',
-    403 => 'Kamu tidak punya akses untuk tindakan ini.',
+    401 => 'Sesi Anda sudah berakhir. Silakan masuk lagi.',
+    403 => 'Anda tidak punya akses untuk tindakan ini.',
     404 => 'Data tidak ditemukan.',
     429 => 'Terlalu banyak permintaan. Coba lagi sebentar lagi.',
     _ => 'Terjadi kesalahan di server. Coba lagi nanti.',

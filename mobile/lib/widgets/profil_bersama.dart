@@ -40,7 +40,7 @@ class KepalaProfil extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tampilNama = nama.trim().isEmpty ? 'Lengkapi nama kamu' : nama;
+    final tampilNama = nama.trim().isEmpty ? 'Lengkapi nama Anda' : nama;
     final ImageProvider? gambar = foto != null
         ? MemoryImage(foto!)
         : (fotoUrl != null ? NetworkImage(fotoUrl!) : null);

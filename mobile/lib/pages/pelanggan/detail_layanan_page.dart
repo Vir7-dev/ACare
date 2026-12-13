@@ -131,8 +131,8 @@ class _LayananTile extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11,
-                      color: Colors.black54,
+                      fontSize: 11.5,
+                      color: AppColors.teksSamar,
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -171,12 +171,31 @@ class _LayananTile extends StatelessWidget {
                         ),
                       ),
                       const Spacer(),
-                      Text(
-                        'Pilih',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 12,
-                          color: AppColors.biruTua,
-                          fontWeight: FontWeight.w600,
+                      // Bentuk tombol (bukan teks biasa) sebagai penanda
+                      // bahwa kartu bisa diketuk; seluruh kartu tetap aktif.
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+                        decoration: BoxDecoration(
+                          color: AppColors.biru,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Pilih',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 12,
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const Icon(
+                              Icons.chevron_right,
+                              size: 16,
+                              color: Colors.white,
+                            ),
+                          ],
                         ),
                       ),
                     ],

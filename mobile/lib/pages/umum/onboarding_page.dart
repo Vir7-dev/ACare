@@ -37,7 +37,7 @@ class OnboardingPage extends StatefulWidget {
       'Lihat posisi teknisi di peta dan berkomunikasi lewat chat.',
       [
         'Estimasi waktu tiba mengikuti rute jalan',
-        'Biaya perbaikan hanya ditagih bila kamu setujui',
+        'Biaya perbaikan hanya ditagih bila Anda setujui',
       ],
     ),
     _Langkah(

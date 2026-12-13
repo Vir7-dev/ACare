@@ -24,9 +24,9 @@ class TombolNotifikasi extends StatelessWidget {
           child: IconButton(
             key: const Key('tombol-notifikasi'),
             tooltip: 'Notifikasi',
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const NotifikasiPage()),
-            ),
+            onPressed: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const NotifikasiPage())),
             icon: const Icon(Icons.notifications_none, size: 20),
           ),
         ),

@@ -77,7 +77,7 @@ void main() {
     await tester.tap(find.text('Kenapa ada biaya tambahan?'));
     await tester.pumpAndSettle();
     expect(
-      find.textContaining('hanya ditagih bila kamu menekan Setuju'),
+      find.textContaining('hanya ditagih bila Anda menekan Setuju'),
       findsOneWidget,
     );
 

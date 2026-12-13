@@ -159,15 +159,16 @@ class _DetailPesananPageState extends State<DetailPesananPage> {
         title: const Text('Tolak biaya perbaikan?'),
         content: const Text(
           'Teknisi tidak akan melanjutkan perbaikan. Pesanan selesai hanya '
-          'dengan biaya awal yang sudah kamu bayar.',
+          'dengan biaya awal yang sudah Anda bayar.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Kembali'),
+            child: const Text('Batal'),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.merah),
             child: const Text('Ya, Tolak'),
           ),
         ],
@@ -190,10 +191,11 @@ class _DetailPesananPageState extends State<DetailPesananPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Kembali'),
+            child: const Text('Batal'),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.merah),
             child: const Text('Ya, Batalkan'),
           ),
         ],
@@ -379,7 +381,7 @@ class _DetailPesananPageState extends State<DetailPesananPage> {
         return [
           _Baris(
             'Biaya perbaikan',
-            '${rupiah(t.totalKomponen)} • Menunggu persetujuanmu',
+            '${rupiah(t.totalKomponen)} • Menunggu persetujuan Anda',
             kecil: true,
           ),
         ];
@@ -481,7 +483,7 @@ class _KartuPersetujuanBiaya extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             'Teknisi menemukan perbaikan tambahan setelah pengecekan. '
-            'Perbaikan dimulai setelah kamu setuju dan membayar.',
+            'Perbaikan dimulai setelah Anda setuju dan membayar.',
             style: GoogleFonts.plusJakartaSans(
               fontSize: 11,
               color: Colors.black54,

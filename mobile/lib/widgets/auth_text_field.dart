@@ -110,3 +110,34 @@ class _AuthTextFieldState extends State<AuthTextField> {
     );
   }
 }
+
+/// Gaya kolom isian yang sama dengan [AuthTextField], untuk kolom yang tidak
+/// memakai widget itu (kode verifikasi, kolom di dialog): sudut 14, garis
+/// netral, biru saat aktif, merah saat galat.
+InputDecoration gayaKolom({
+  String? label,
+  String? hint,
+  Widget? suffixIcon,
+  String? counterText,
+}) {
+  OutlineInputBorder garis(Color warna, [double tebal = 1]) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: warna, width: tebal),
+      );
+  return InputDecoration(
+    labelText: label,
+    hintText: hint,
+    counterText: counterText,
+    suffixIcon: suffixIcon,
+    filled: true,
+    fillColor: Colors.white,
+    hoverColor: Colors.transparent,
+    errorMaxLines: 2,
+    contentPadding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
+    enabledBorder: garis(AppColors.garis),
+    focusedBorder: garis(AppColors.biru, 1.6),
+    errorBorder: garis(AppColors.merah),
+    focusedErrorBorder: garis(AppColors.merah, 1.6),
+  );
+}

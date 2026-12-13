@@ -186,7 +186,7 @@ class _AjukanRefundPageState extends State<AjukanRefundPage>
             const SizedBox(height: 12),
             Text(
               'Refund diproses manual oleh Admin ke tujuan di atas, bukan ke '
-              'saldo aplikasi. Kamu akan menerima notifikasi setelah dana '
+              'saldo aplikasi. Anda akan menerima notifikasi setelah dana '
               'ditransfer.',
               style: _kecil,
             ),

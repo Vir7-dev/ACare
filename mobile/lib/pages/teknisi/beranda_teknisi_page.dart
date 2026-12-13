@@ -361,9 +361,9 @@ class _BagianBawah extends StatelessWidget {
                     Expanded(
                       child: Text(
                         online
-                            ? 'Kamu sedang online. Pesanan baru akan muncul '
+                            ? 'Anda sedang online. Pesanan baru akan muncul '
                                   'di sini.'
-                            : 'Kamu sedang offline. Aktifkan status untuk '
+                            : 'Anda sedang offline. Aktifkan status untuk '
                                   'menerima pesanan.',
                         style: GoogleFonts.plusJakartaSans(fontSize: 12),
                       ),

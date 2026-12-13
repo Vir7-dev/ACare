@@ -71,7 +71,7 @@ class _ACareAppState extends State<ACareApp> {
       (_) => false,
     );
     pesanKey.currentState?.showSnackBar(
-      const SnackBar(content: Text('Sesi kamu berakhir. Silakan masuk lagi.')),
+      const SnackBar(content: Text('Sesi Anda berakhir. Silakan masuk lagi.')),
     );
   }
 

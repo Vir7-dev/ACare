@@ -125,7 +125,7 @@ String? validasiKataSandi(String? v) {
   if (teks.length < 8 ||
       !RegExp(r'[A-Za-z]').hasMatch(teks) ||
       !RegExp(r'[0-9]').hasMatch(teks)) {
-    return 'Password minimal 8 karakter dan mengandung huruf serta angka';
+    return 'Kata sandi minimal 8 karakter dan mengandung huruf serta angka';
   }
   return null;
 }

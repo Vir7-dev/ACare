@@ -137,7 +137,7 @@ class _ProfilPageState extends State<ProfilPage> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Keluar dari akun?'),
-        content: const Text('Kamu harus masuk lagi untuk memakai ACare.'),
+        content: const Text('Anda harus masuk lagi untuk memakai ACare.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
