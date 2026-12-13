@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use App\Models\DetailPesanan;
 use App\Models\Pembayaran;
 use App\Models\Pesanan;
+use App\Services\Rute;
 use App\Services\Xendit;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -28,6 +29,16 @@ class PesananResource extends JsonResource
             'kode' => $this->kode,
             'status' => $this->status_pesanan,
             'label_status' => $this->label_status_pelanggan,
+            'jenis' => $this->jenis_pesanan ?? Pesanan::JENIS_SEKARANG,
+            // Khusus pesanan terjadwal (jadwal ulang ke teknisi yang sama).
+            'jadwal' => $this->terjadwal() ? [
+                'waktu' => $this->jadwal_service?->toIso8601String(),
+                'id_pesanan_asal' => $this->id_pesanan_asal,
+                'batas_konfirmasi' => $this->batas_konfirmasi?->toIso8601String(),
+                'batas_bayar' => $this->batas_bayar?->toIso8601String(),
+                'dikonfirmasi_pada' => $this->dikonfirmasi_pada?->toIso8601String(),
+                'perkiraan_selesai' => $this->rentangWaktu()[1]->toIso8601String(),
+            ] : null,
             'layanan' => $layanan ? [
                 'id' => $layanan->id_layanan,
                 'nama' => $layanan->nama_item,
@@ -38,6 +49,7 @@ class PesananResource extends JsonResource
             'jenis_ac' => $this->jenis_ac,
             'pk' => $this->pk === null ? null : (float) $this->pk,
             'merek' => $this->merek,
+            'unit' => $this->daftarUnit(),
             'alamat' => new LokasiResource($this->lokasi),
             'detail_lokasi' => $this->detail_lokasi,
             'jadwal_service' => $this->jadwal_service?->toIso8601String(),
@@ -56,6 +68,8 @@ class PesananResource extends JsonResource
                 'status_biaya' => $this->status_biaya,
                 'catatan_teknisi' => $this->catatan_biaya,
                 'batas_persetujuan' => $this->batas_persetujuan_biaya?->toIso8601String(),
+                // Batas bayar biaya perbaikan yang disetujui (status menunggu_pembayaran).
+                'batas_bayar' => $this->batasBayarBiaya()?->toIso8601String(),
             ],
             'pembayaran' => $this->pembayaran->sortBy('id_pembayaran')->map(fn (Pembayaran $p) => [
                 'id' => $p->id_pembayaran,
@@ -76,6 +90,9 @@ class PesananResource extends JsonResource
                 'jenis_kendaraan' => $teknisi->jenis_kendaraan,
                 'plat_nomor' => $teknisi->plat_nomor,
                 'deskripsi' => $teknisi->deskripsi,
+                // Rata-rata ulasan yang ditampilkan; null bila belum ada ulasan.
+                'rating' => ($ringkasan = $teknisi->ringkasanRating())['rata'],
+                'jumlah_ulasan' => $ringkasan['jumlah'],
                 'foto_profil' => $teknisi->pengguna?->foto_profil
                     ? asset('storage/'.$teknisi->pengguna->foto_profil)
                     : null,
@@ -85,6 +102,14 @@ class PesananResource extends JsonResource
                         'latitude' => (float) $teknisi->latitude,
                         'longitude' => (float) $teknisi->longitude,
                         'diperbarui_pada' => $teknisi->lokasi_diperbarui_pada?->toIso8601String(),
+                        // Rute jalan + perkiraan waktu (OSRM); null = pakai garis lurus.
+                        'rute' => $this->status_pesanan === Pesanan::MENUJU_LOKASI
+                            && $this->lokasi?->latitude !== null
+                            ? app(Rute::class)->hitung(
+                                (float) $teknisi->latitude, (float) $teknisi->longitude,
+                                (float) $this->lokasi->latitude, (float) $this->lokasi->longitude,
+                            )
+                            : null,
                     ] : null,
             ] : null,
             'pencarian' => [
@@ -93,6 +118,19 @@ class PesananResource extends JsonResource
                     ?->copy()->addMinutes(Pesanan::BATAS_PENCARIAN_MENIT)->toIso8601String(),
             ],
             'bisa_dibatalkan' => $this->bisaDibatalkan(),
+            'ulasan' => $this->relationLoaded('ratingUlasan') && $this->ratingUlasan ? [
+                'rating' => $this->ratingUlasan->rating,
+                'ulasan' => $this->ratingUlasan->ulasan,
+                'tag' => $this->ratingUlasan->tag ?? [],
+                'dibuat_pada' => $this->ratingUlasan->dibuat_pada?->toIso8601String(),
+            ] : null,
+            // Pengajuan refund terbaru (pesanan batal dengan dana tertahan).
+            'refund' => $this->jsonRefund(),
+            // Foto kondisi AC dari pelanggan; dibuka lewat GET /api/pesanan/{id}/foto/{idFoto}.
+            'foto_kondisi' => $this->relationLoaded('fotoBukti')
+                ? $this->fotoBukti->where('tahap', 'kondisi')
+                    ->map(fn ($f) => ['id' => $f->id_foto])->values()
+                : [],
             'alasan_pembatalan' => $this->alasan_pembatalan,
             'waktu' => [
                 'dibuat' => $this->dibuat_pada?->toIso8601String(),
@@ -127,5 +165,27 @@ class PesananResource extends JsonResource
             'url' => $p->url_pembayaran,
             'kedaluwarsa_pada' => $p->kedaluwarsa_pada->toIso8601String(),
         ];
+    }
+
+    /** @return array<string, mixed>|null */
+    private function jsonRefund(): ?array
+    {
+        if (! $this->relationLoaded('refund')) {
+            return null;
+        }
+        $r = $this->refund->first();
+
+        return $r ? [
+            'id' => $r->id_pengajuan,
+            'status' => $r->status,
+            'nominal' => (int) $r->nominal,
+            'nama_bank' => $r->nama_bank,
+            'no_rekening' => $r->no_rekening,
+            'atas_nama' => $r->atas_nama,
+            'alasan_penolakan' => $r->alasan_penolakan,
+            'referensi_transfer' => $r->referensi_transfer,
+            'diajukan_pada' => $r->dibuat_pada?->toIso8601String(),
+            'diproses_pada' => $r->diproses_pada?->toIso8601String(),
+        ] : null;
     }
 }

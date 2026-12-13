@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../models/layanan.dart';
@@ -11,6 +12,7 @@ import '../../widgets/peta_lokasi.dart';
 import 'input_biaya_page.dart';
 import 'upload_bukti_page.dart';
 import 'chat_pelanggan_page.dart';
+import '../../widgets/foto_server.dart';
 
 /// Halaman kerja teknisi untuk pesanan yang diterima: menuju lokasi, tiba,
 /// pengecekan (lalu ajukan biaya bila perlu), perbaikan, dan selesai.
@@ -57,10 +59,7 @@ class PengerjaanServisPage extends StatelessWidget {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(
-            'Pesanan selesai. ${rupiah(komisi)} masuk ke dompet setelah '
-            'pembayaran pelanggan lunas.',
-          ),
+          content: Text('Pesanan selesai. ${rupiah(komisi)} masuk ke dompet.'),
         ),
       );
   }
@@ -105,12 +104,20 @@ class PengerjaanServisPage extends StatelessWidget {
             children: [
               SizedBox(
                 height: 170,
-                child: PetaLokasi(
-                  // TODO(lokasi): posisi teknisi dari GPS perangkat.
-                  posisiTeknisi: const LatLng(1.1350, 104.0450),
-                  posisiPelanggan: p.latitude == null
-                      ? const LatLng(1.1283, 104.0530)
-                      : LatLng(p.latitude!, p.longitude!),
+                // Posisi teknisi dari GPS perangkat (diperbarui saat lokasi
+                // dikirim ke server); sebelum didapat, peta berpusat di
+                // alamat pelanggan.
+                child: ValueListenableBuilder<LatLng?>(
+                  valueListenable: _layanan.posisi,
+                  builder: (context, posisi, _) {
+                    final pelanggan = p.latitude == null
+                        ? null
+                        : LatLng(p.latitude!, p.longitude!);
+                    return PetaLokasi(
+                      posisiTeknisi: posisi,
+                      posisiPelanggan: pelanggan,
+                    );
+                  },
                 ),
               ),
               Padding(
@@ -179,6 +186,7 @@ class PengerjaanServisPage extends StatelessWidget {
                                   MaterialPageRoute<void>(
                                     builder: (_) => ChatPelangganPage(
                                       namaPelanggan: p.namaPelanggan,
+                                      idPesanan: p.id,
                                     ),
                                   ),
                                 ),
@@ -233,6 +241,18 @@ class PengerjaanServisPage extends StatelessWidget {
                                   fontSize: 11,
                                 ),
                               ),
+                            ),
+                          ],
+                          if (p.fotoKondisi.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            Text(
+                              'Foto kondisi AC dari pelanggan',
+                              style: _kecil,
+                            ),
+                            const SizedBox(height: 6),
+                            FotoKondisiAc(
+                              idPesanan: p.id,
+                              idFoto: p.fotoKondisi,
                             ),
                           ],
                         ],
@@ -372,7 +392,28 @@ class _KartuBiaya extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final menunggu = kerja.statusBiaya == StatusBiaya.menunggu;
+    final menunggu =
+        kerja.statusBiaya == StatusBiaya.menunggu || kerja.menungguPembayaran;
+    final ditolak = kerja.statusBiaya == StatusBiaya.ditolak;
+    final batas = kerja.batasBayar;
+    final (judul, keterangan) = switch (kerja.statusBiaya) {
+      StatusBiaya.menunggu => (
+        'Menunggu persetujuan pelanggan',
+        'Maks. ${batasPersetujuanBiaya.inMinutes} menit. '
+            'Jika tidak ditanggapi, lanjut tanpa biaya tambahan.',
+      ),
+      _ when kerja.menungguPembayaran => (
+        'Disetujui, menunggu pembayaran',
+        '${batas == null ? 'Maks. ${batasBayarBiaya.inMinutes} menit' : 'Batas ${DateFormat('HH.mm').format(batas)}'}. '
+            'Jangan mulai perbaikan sebelum dibayar. Jika tidak dibayar, '
+            'lanjut tanpa biaya tambahan.',
+      ),
+      StatusBiaya.ditolak => (
+        'Tidak disetujui / tidak dibayar',
+        'Lanjutkan pekerjaan dengan biaya awal saja.',
+      ),
+      _ => ('Disetujui dan sudah dibayar', null),
+    };
     return _KartuPutih(
       judul: 'Rincian Biaya Perbaikan',
       child: Column(
@@ -406,10 +447,10 @@ class _KartuBiaya extends StatelessWidget {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               else
-                const Icon(
-                  Icons.check_circle,
+                Icon(
+                  ditolak ? Icons.cancel : Icons.check_circle,
                   size: 16,
-                  color: AppColors.hijau,
+                  color: ditolak ? AppColors.merah : AppColors.hijau,
                 ),
               const SizedBox(width: 8),
               Expanded(
@@ -417,19 +458,20 @@ class _KartuBiaya extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      menunggu
-                          ? 'Menunggu persetujuan pelanggan'
-                          : 'Disetujui pelanggan',
+                      judul,
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: menunggu ? Colors.black87 : AppColors.hijau,
+                        color: menunggu
+                            ? Colors.black87
+                            : ditolak
+                            ? AppColors.merah
+                            : AppColors.hijau,
                       ),
                     ),
-                    if (menunggu)
+                    if (keterangan != null)
                       Text(
-                        'Maks. ${batasPersetujuanBiaya.inMinutes} menit. '
-                        'Jika tidak ditanggapi, lanjut tanpa biaya tambahan.',
+                        keterangan,
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 11,
                           color: AppColors.teksSamar,
@@ -478,6 +520,9 @@ class _TombolTahap extends StatelessWidget {
       case TahapPekerjaan.pengecekan:
         if (kerja.statusBiaya == StatusBiaya.menunggu) {
           return _utama('Menunggu persetujuan pelanggan...', null, null);
+        }
+        if (kerja.menungguPembayaran) {
+          return _utama('Menunggu pembayaran pelanggan...', null, null);
         }
         if (!kerja.pesanan.bisaBiayaTambahan) {
           return _utama(

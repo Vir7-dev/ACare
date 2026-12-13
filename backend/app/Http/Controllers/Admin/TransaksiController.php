@@ -88,11 +88,12 @@ class TransaksiController extends Controller
                 return $cocok?->keterangan ?: ($cocok ? 'Foto terlampir' : 'Belum ada catatan');
             };
 
-            $unitAc = trim(implode(' ', array_filter([
-                $p->jenis_ac ? 'AC '.$p->jenis_ac : null,
-                $p->merek ?: null,
-                $p->pk ? $p->pk.' PK' : null,
-            ]))) ?: 'Unit AC';
+            // Semua unit AC pesanan, misal "AC split Daikin 1 PK; AC cassette 2 PK".
+            $unitAc = implode('; ', array_map(fn (array $u) => trim(implode(' ', array_filter([
+                $u['jenis_ac'] ? 'AC '.$u['jenis_ac'] : null,
+                $u['merek'] ?: null,
+                $u['pk'] ? (float) $u['pk'].' PK' : null,
+            ]))), $p->daftarUnit())) ?: 'Unit AC';
 
             $alamat = $p->detail_lokasi
                 ?: ($p->lokasi->alamat_lengkap ?? $p->lokasi->alamat ?? '-');

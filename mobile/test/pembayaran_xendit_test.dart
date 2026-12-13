@@ -120,6 +120,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(find.text('Buka'), findsOneWidget);
-    expect(hasil.single?.status, StatusPesananPelanggan.selesai);
+    // Biaya perbaikan lunas: teknisi mulai memperbaiki.
+    expect(hasil.single?.status, StatusPesananPelanggan.dikerjakan);
   });
 }

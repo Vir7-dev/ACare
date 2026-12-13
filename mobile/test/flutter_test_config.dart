@@ -24,7 +24,8 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   // (yang diganti tiruan di test yang membutuhkan), dan server API palsu
   // dengan akun contoh (lihat support/server_palsu.dart).
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
+    // Panduan awal dianggap sudah dilihat; test onboarding mengaturnya sendiri.
+    SharedPreferences.setMockInitialValues({'onboarding_selesai': true});
     Perangkat.reset();
     // Tanpa Firebase: notifikasi push memakai tiruan.
     PushService.lupakan();

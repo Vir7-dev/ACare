@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:intl/intl.dart';
 
 import '../../models/layanan.dart';
 import '../../services/alamat_service.dart';
@@ -12,6 +11,7 @@ import '../../services/sesi_pengguna.dart';
 import '../../theme/app_colors.dart';
 import 'kelola_alamat_page.dart';
 import 'ringkasan_pembayaran_page.dart';
+import '../../widgets/editor_unit_ac.dart';
 import '../../widgets/validasi_form.dart';
 
 /// Form detail pesanan: dipilih dari "Lihat Detail" atau kategori di beranda.
@@ -47,28 +47,23 @@ class _BuatPesananPageState extends State<BuatPesananPage>
 
   final _formKey = GlobalKey<FormState>();
   final _detailAlamat = TextEditingController();
-  final _merek = TextEditingController();
   final _catatan = TextEditingController();
 
   late final Layanan _layanan = widget.layanan;
-  int _jumlahUnit = 1;
-  JenisAc? _jenisAc;
-  double? _pk;
+
+  /// Unit AC yang akan diservis (tiap unit boleh berbeda).
+  final List<DrafUnitAc> _unit = [DrafUnitAc()];
+  bool _galatUnit = false;
   JenisBongkarPasang _bongkarPasang = JenisBongkarPasang.pasangBaru;
 
   final Set<String> _keluhanDipilih = {};
   String? _freon;
-  bool _sekarang = true;
-  DateTime? _tanggalJadwal;
-  TimeOfDay? _jamJadwal;
 
-  /// Foto kondisi AC dari galeri (pratinjau di form).
-  // TODO(backend): kirim foto bersama pesanan (multipart) bila API siap.
+  /// Foto kondisi AC dari galeri (pratinjau di form); diunggah setelah
+  /// pesanan dibuat dan dilihat teknisi di tawaran.
   XFile? _fotoKondisi;
   Uint8List? _bytesFoto;
 
-  String? _errorJenisAc;
-  String? _errorPk;
   String? _errorFreon;
 
   String _alamat = '';
@@ -130,39 +125,16 @@ class _BuatPesananPageState extends State<BuatPesananPage>
   @override
   void dispose() {
     _detailAlamat.dispose();
-    _merek.dispose();
+    for (final u in _unit) {
+      u.dispose();
+    }
     _catatan.dispose();
     super.dispose();
   }
 
-  /// Jadwal yang dipakai pesanan: sekarang atau tanggal + jam pilihan.
-  DateTime get _jadwal {
-    if (_sekarang) return DateTime.now();
-    final tgl = _tanggalJadwal ?? DateTime.now();
-    final jam = _jamJadwal ?? TimeOfDay.now();
-    return DateTime(tgl.year, tgl.month, tgl.day, jam.hour, jam.minute);
-  }
-
-  Future<void> _pilihTanggal() async {
-    final sekarang = DateTime.now();
-    final hasil = await showDatePicker(
-      context: context,
-      initialDate: _tanggalJadwal ?? sekarang,
-      firstDate: DateTime(sekarang.year, sekarang.month, sekarang.day),
-      lastDate: sekarang.add(const Duration(days: 30)),
-      helpText: 'Pilih tanggal servis',
-    );
-    if (hasil != null && mounted) setState(() => _tanggalJadwal = hasil);
-  }
-
-  Future<void> _pilihJam() async {
-    final hasil = await showTimePicker(
-      context: context,
-      initialTime: _jamJadwal ?? TimeOfDay.now(),
-      helpText: 'Pilih jam servis',
-    );
-    if (hasil != null && mounted) setState(() => _jamJadwal = hasil);
-  }
+  /// Pesanan pertama selalu "pesan sekarang"; jadwal dengan teknisi yang
+  /// sama bisa diajukan setelah pesanan selesai (dari Riwayat).
+  DateTime get _jadwal => DateTime.now();
 
   static const _batasFoto = 5 * 1024 * 1024;
 
@@ -194,11 +166,8 @@ class _BuatPesananPageState extends State<BuatPesananPage>
 
   /// Isian yang belum lengkap; tombol Lanjut aktif bila kosong.
   List<String> get _kurang => [
-    if (_jenisAc == null) 'jenis AC',
-    if (_pk == null) 'kapasitas PK',
+    ...EditorUnitAc.kurang(_unit),
     if (_perluFreon && _freon == null) 'jenis freon',
-    if (!_sekarang && (_tanggalJadwal == null || _jamJadwal == null))
-      'tanggal & jam servis',
     if (_idLokasi == null) 'alamat',
     if (!formValid) 'detail alamat / patokan',
   ];
@@ -206,18 +175,13 @@ class _BuatPesananPageState extends State<BuatPesananPage>
   void _lanjut() {
     if (!_formKey.currentState!.validate()) return;
     setState(() {
-      _errorJenisAc = _jenisAc == null ? 'Jenis AC wajib dipilih' : null;
-      _errorPk = _pk == null ? 'Kapasitas PK wajib dipilih' : null;
+      _galatUnit = _unit.any((u) => !u.lengkap);
       _errorFreon = _perluFreon && _freon == null
           ? 'Jenis freon wajib dipilih'
           : null;
     });
-    if (_errorJenisAc != null || _errorPk != null || _errorFreon != null) {
+    if (_galatUnit || _errorFreon != null) {
       _pesanValidasi('Lengkapi data AC terlebih dahulu');
-      return;
-    }
-    if (!_sekarang && (_tanggalJadwal == null || _jamJadwal == null)) {
-      _pesanValidasi('Lengkapi tanggal dan jam servis');
       return;
     }
     if (_idLokasi == null) {
@@ -230,20 +194,23 @@ class _BuatPesananPageState extends State<BuatPesananPage>
 
     FocusScope.of(context).unfocus();
 
+    final unit = [for (final u in _unit) u.keUnit()];
     final pesanan = PesananPelanggan(
       idLokasi: _idLokasi,
       layanan: _layanan,
-      jumlahUnit: _jumlahUnit,
-      jenisAc: _jenisAc!,
-      pk: _pk!,
-      merek: _merek.text.trim().isEmpty ? null : _merek.text.trim(),
+      unit: unit,
+      jumlahUnit: unit.length,
+      jenisAc: unit.first.jenis,
+      pk: unit.first.pk,
+      merek: unit.first.merek,
       alamat: _alamat,
       detailAlamat: _detailAlamat.text.trim(),
       jadwal: _jadwal,
       catatan: _catatanPesanan(),
       detailLayanan: _detailLayanan(),
       metodeBayar: '',
-      biayaAwal: OrderService.hitungBiayaAwal(_layanan, _jumlahUnit),
+      fotoKondisi: _fotoKondisi,
+      biayaAwal: OrderService.hitungBiayaAwal(_layanan, unit.length),
     );
 
     Navigator.of(context).push(
@@ -258,7 +225,7 @@ class _BuatPesananPageState extends State<BuatPesananPage>
   /// agar teknisi bisa membacanya sebagai daftar dan Admin bisa merekap.
   Map<String, Object> _detailLayanan() => {
     if (_keluhanDipilih.isNotEmpty) 'keluhan': _keluhanDipilih.toList(),
-    if (_freon != null) 'jenis_freon': _freon!,
+    'jenis_freon': ?_freon,
     if (_perluBongkarPasang) 'jenis_pekerjaan': _bongkarPasang.name,
   };
 
@@ -299,20 +266,12 @@ class _BuatPesananPageState extends State<BuatPesananPage>
             _kartuLayanan(),
             const SizedBox(height: 20),
             _judul('Data AC'),
-            _stepperJumlahUnit(),
-            const SizedBox(height: 12),
-            _pilihanJenisAc(),
-            if (_errorJenisAc != null) _teksError(_errorJenisAc!),
-            const SizedBox(height: 12),
-            _pilihanPk(),
-            if (_errorPk != null) _teksError(_errorPk!),
-            const SizedBox(height: 12),
-            _input(
-              label: 'Merek AC (opsional)',
-              hint: 'Contoh: Daikin, Panasonic',
-              icon: Icons.business_outlined,
-              controller: _merek,
-              validator: (_) => null,
+            EditorUnitAc(
+              unit: _unit,
+              tampilkanGalat: _galatUnit,
+              onBerubah: () => setState(() {
+                if (_unit.every((u) => u.lengkap)) _galatUnit = false;
+              }),
             ),
             if (_perluKeluhan) ...[
               const SizedBox(height: 20),
@@ -383,7 +342,7 @@ class _BuatPesananPageState extends State<BuatPesananPage>
             ),
             const SizedBox(height: 10),
             _judul('Jadwal Servis'),
-            _pilihanJadwal(),
+            _infoPesanSekarang(),
             const SizedBox(height: 20),
             _judul('Catatan & Foto'),
             _input(
@@ -562,105 +521,6 @@ class _BuatPesananPageState extends State<BuatPesananPage>
     ),
   );
 
-  Widget _stepperJumlahUnit() {
-    return Row(
-      children: [
-        Text('Jumlah unit', style: GoogleFonts.plusJakartaSans(fontSize: 12)),
-        const Spacer(),
-        _tombolBulat(
-          ikon: Icons.remove,
-          aktif: _jumlahUnit > 1,
-          onTap: () => setState(() => _jumlahUnit--),
-        ),
-        SizedBox(
-          width: 44,
-          child: Text(
-            '$_jumlahUnit',
-            textAlign: TextAlign.center,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-        _tombolBulat(
-          ikon: Icons.add,
-          aktif: _jumlahUnit < 5,
-          onTap: () => setState(() => _jumlahUnit++),
-        ),
-      ],
-    );
-  }
-
-  Widget _tombolBulat({
-    required IconData ikon,
-    required bool aktif,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: aktif ? onTap : null,
-      customBorder: const CircleBorder(),
-      // Lingkaran 36 px, area sentuh 48 px.
-      child: SizedBox(
-        width: 48,
-        height: 48,
-        child: Center(
-          child: Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: aktif ? AppColors.biru : AppColors.garis,
-              ),
-            ),
-            child: Icon(
-              ikon,
-              size: 18,
-              color: aktif ? AppColors.biru : AppColors.teksNonaktif,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _pilihanJenisAc() {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        for (final j in JenisAc.values)
-          _chipPilihan(
-            label: j.label,
-            dipilih: _jenisAc == j,
-            onTap: () => setState(() {
-              _jenisAc = j;
-              _errorJenisAc = null;
-            }),
-          ),
-      ],
-    );
-  }
-
-  Widget _pilihanPk() {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        for (final pk in const [0.5, 1.0, 1.5, 2.0])
-          _chipPilihan(
-            label: '${_pkLabel(pk)} PK',
-            dipilih: _pk == pk,
-            onTap: () => setState(() {
-              _pk = pk;
-              _errorPk = null;
-            }),
-          ),
-      ],
-    );
-  }
-
   Widget _pilihanFreon() {
     return Wrap(
       spacing: 8,
@@ -746,74 +606,32 @@ class _BuatPesananPageState extends State<BuatPesananPage>
     );
   }
 
-  Widget _pilihanJadwal() {
-    return Column(
+  Widget _infoPesanSekarang() => Container(
+    key: const Key('info-pesan-sekarang'),
+    width: double.infinity,
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: AppColors.biruMuda,
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: _chipPilihan(
-                label: 'Sekarang',
-                dipilih: _sekarang,
-                onTap: () => setState(() => _sekarang = true),
-              ),
+        const Icon(Icons.flash_on, size: 18, color: AppColors.biruTua),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            'Pesan sekarang: teknisi terdekat dicarikan setelah pembayaran. '
+            'Setelah servis selesai, kamu bisa menjadwalkan servis berikutnya '
+            'dengan teknisi yang sama dari halaman Riwayat.',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 11.5,
+              color: AppColors.biruTua,
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _chipPilihan(
-                label: 'Jadwalkan',
-                dipilih: !_sekarang,
-                onTap: () => setState(() => _sekarang = false),
-              ),
-            ),
-          ],
-        ),
-        if (!_sekarang) ...[
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _pilihTanggal,
-                  icon: const Icon(Icons.calendar_month_outlined, size: 16),
-                  label: Text(
-                    _tanggalJadwal == null
-                        ? 'Pilih tanggal'
-                        : DateFormat(
-                            'd MMM yyyy',
-                            'id_ID',
-                          ).format(_tanggalJadwal!),
-                    style: const TextStyle(fontSize: 11),
-                  ),
-                  style: _gayaTombolJadwal(),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _pilihJam,
-                  icon: const Icon(Icons.schedule, size: 16),
-                  label: Text(
-                    _jamJadwal == null
-                        ? 'Pilih jam'
-                        : _jamJadwal!.format(context),
-                    style: const TextStyle(fontSize: 11),
-                  ),
-                  style: _gayaTombolJadwal(),
-                ),
-              ),
-            ],
           ),
-        ],
+        ),
       ],
-    );
-  }
-
-  ButtonStyle _gayaTombolJadwal() => OutlinedButton.styleFrom(
-    foregroundColor: AppColors.biru,
-    side: const BorderSide(color: AppColors.biruGaris),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    padding: const EdgeInsets.symmetric(vertical: 10),
+    ),
   );
 
   Widget _unggahFoto() {
@@ -961,7 +779,3 @@ class _BuatPesananPageState extends State<BuatPesananPage>
     );
   }
 }
-
-/// Label PK yang rapi: `0.5`, `1`, `1.5`, `2`.
-String _pkLabel(double pk) =>
-    pk == pk.roundToDouble() ? pk.toStringAsFixed(0) : pk.toString();

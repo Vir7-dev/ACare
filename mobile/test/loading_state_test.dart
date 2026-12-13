@@ -175,7 +175,8 @@ void main() {
     await tungguServer(tester);
     await tester.pumpAndSettle();
     expect(find.byType(IndikatorTombol), findsNothing);
-    expect(find.text('Melakukan Perbaikan'), findsWidgets);
+    // Disetujui -> halaman bayar biaya perbaikan.
+    expect(find.text('Ringkasan Pesanan'), findsOneWidget);
   });
 
   testWidgets('Teknisi: online, terima pesanan, kirim biaya, dan selesaikan '

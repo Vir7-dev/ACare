@@ -7,6 +7,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'package:acare_mobile/pages/teknisi/teknisi_shell.dart';
+import 'package:acare_mobile/services/notifikasi_service.dart';
 import 'package:acare_mobile/services/perangkat.dart';
 import 'package:acare_mobile/services/teknisi_service.dart';
 import 'package:acare_mobile/widgets/peta_lokasi.dart';
@@ -106,6 +107,29 @@ void main() {
     expect(server().teknisiOnline, isFalse);
   });
 
+  testWidgets('Menuju lokasi: posisi dikirim tiap 15 detik', (tester) async {
+    server().tawarkan();
+    await buka(tester);
+    await online(tester);
+    await tester.tap(find.text('Terima Pesanan'));
+    await tester.pumpAndSettle();
+    // Peta memakai posisi GPS perangkat, bukan koordinat tertanam.
+    expect(layanan.posisi.value, const LatLng(1.135, 104.045));
+    final awal = server().log.where((l) => l == 'PUT /teknisi/lokasi').length;
+
+    // 30 detik pemeriksaan berkala (tiap 3 detik) selama menuju lokasi.
+    for (var i = 0; i < 10; i++) {
+      await periksa(tester);
+    }
+    final kirim =
+        server().log.where((l) => l == 'PUT /teknisi/lokasi').length - awal;
+    expect(kirim, inInclusiveRange(2, 3));
+
+    layanan.reset();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('Alur kerja lengkap: terima, cek, ajukan biaya, disetujui, '
       'upload bukti, komisi masuk', (tester) async {
     final p = server().tawarkan();
@@ -165,10 +189,16 @@ void main() {
     expect(p['status'], 'menunggu_persetujuan_biaya');
 
     // Pelanggan (tiruan di server) menyetujui; teknisi melihatnya lewat
-    // pemeriksaan berkala.
+    // pemeriksaan berkala dan menunggu pembayaran sebelum memperbaiki.
     await periksa(tester);
     await periksa(tester);
-    expect(find.text('Disetujui pelanggan'), findsOneWidget);
+    expect(find.text('Disetujui, menunggu pembayaran'), findsOneWidget);
+    expect(find.text('Menunggu pembayaran pelanggan...'), findsOneWidget);
+    expect(find.text('Selesai & Upload Bukti Kerja'), findsNothing);
+
+    // Pelanggan membayar -> perbaikan boleh dimulai.
+    await periksa(tester);
+    expect(find.text('Disetujui dan sudah dibayar'), findsOneWidget);
     await tester.tap(find.text('Selesai & Upload Bukti Kerja'));
     await tester.pumpAndSettle();
 
@@ -195,21 +225,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('masuk ke dompet'), findsOneWidget);
-    // Pekerjaan lepas dari teknisi (atau tinggal menunggu pembayaran
-    // pelanggan bila pemeriksaan berkala sempat memuatnya lagi).
-    expect(
-      layanan.pekerjaan.value?.tahap ?? TahapPekerjaan.selesai,
-      TahapPekerjaan.selesai,
-    );
-    // Biaya disetujui: pelanggan diminta melunasi sisa tagihan; pendapatan
-    // baru dicatat setelah lunas.
+    // Semua biaya sudah dibayar sebelum perbaikan: pesanan langsung
+    // selesai dan pendapatan tercatat.
+    expect(layanan.pekerjaan.value, isNull);
     expect(
       server().pesanan.firstWhere((x) => x['id'] == id)['status'],
-      'menunggu_pembayaran',
+      'selesai',
     );
-    expect(layanan.pendapatanHariIni, pendapatanAwal);
-
-    server().majukan(id, 'selesai');
     await layanan.muatDompet();
     expect(layanan.pendapatanHariIni, pendapatanAwal + 333000);
     expect(layanan.riwayat.value.first.kode, p['kode']);
@@ -231,6 +253,35 @@ void main() {
     expect(layanan.pekerjaan.value?.tahap, TahapPekerjaan.tiba);
     expect(layanan.online.value, isTrue);
     layanan.reset();
+  });
+
+  testWidgets('Lonceng di Beranda teknisi; tidak ada menu di Profil', (
+    tester,
+  ) async {
+    server().notifikasi.add({
+      'id': 1,
+      'id_penerima': 2,
+      'judul': 'Pencairan disetujui',
+      'isi': 'Dana sudah ditransfer ke rekeningmu.',
+      'tipe': 'pencairan',
+      'dibaca': false,
+      'dibuat_pada': DateTime(2026, 11, 25).toIso8601String(),
+    });
+    await buka(tester);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('titik-notifikasi')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('tombol-notifikasi')));
+    await tester.pumpAndSettle();
+    expect(find.text('Pencairan disetujui'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Profil').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Ubah Kata Sandi'), findsOneWidget);
+    expect(find.text('Notifikasi'), findsNothing);
+    NotifikasiService.instance.reset();
   });
 
   testWidgets('Dompet: minimal Rp50.000, pengajuan menunggu Admin', (

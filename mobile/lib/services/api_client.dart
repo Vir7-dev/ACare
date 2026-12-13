@@ -118,6 +118,26 @@ class ApiClient {
     Map<String, dynamic>? isi,
   ]) => _kirim('DELETE', path, isi);
 
+  /// Unduh berkas yang butuh token (misal foto kondisi AC di disk privat).
+  /// Melempar [ApiException] bila gagal.
+  static Future<Uint8List> unduh(String path) async {
+    final h = <String, String>{};
+    await _header(h, json: false);
+    final http.Response res;
+    try {
+      res = await klien.get(_uri(path), headers: h).timeout(batasWaktu);
+    } catch (_) {
+      throw const ApiException(status: 0, pesan: 'Foto belum bisa dimuat.');
+    }
+    if (res.statusCode != 200) {
+      throw ApiException(
+        status: res.statusCode,
+        pesan: 'Foto tidak ditemukan.',
+      );
+    }
+    return res.bodyBytes;
+  }
+
   /// Kirim form dengan berkas (multipart). [berkas]: nama kolom -> file,
   /// misal `dokumen[ktp]`.
   static Future<Map<String, dynamic>> multipart(

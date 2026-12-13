@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'api_client.dart';
+
 enum TujuanRefund {
   rekening('Rekening Bank'),
   eWallet('E-Wallet');
@@ -16,6 +18,13 @@ enum StatusRefund {
 
   final String label;
   const StatusRefund(this.label);
+
+  static StatusRefund dariServer(String? s) => switch (s) {
+    'disetujui' => disetujui,
+    'ditolak' => ditolak,
+    'selesai_ditransfer' => selesai,
+    _ => menunggu,
+  };
 }
 
 /// Pengajuan refund pelanggan untuk pesanan yang dibatalkan (UC-17).
@@ -29,6 +38,8 @@ class PengajuanRefund {
   final String atasNama;
   final StatusRefund status;
   final DateTime diajukanPada;
+  final String? alasanPenolakan;
+  final String? referensiTransfer;
 
   const PengajuanRefund({
     required this.kodePesanan,
@@ -39,15 +50,41 @@ class PengajuanRefund {
     required this.atasNama,
     required this.diajukanPada,
     this.status = StatusRefund.menunggu,
+    this.alasanPenolakan,
+    this.referensiTransfer,
   });
+
+  /// Dari `refund` di `PesananResource`.
+  factory PengajuanRefund.dariJson(String kode, Map<String, dynamic> j) {
+    final bank = j['nama_bank'] as String? ?? '-';
+    return PengajuanRefund(
+      kodePesanan: kode,
+      nominal: (j['nominal'] as num?)?.toInt() ?? 0,
+      tujuan: RefundService.daftarEWallet.contains(bank)
+          ? TujuanRefund.eWallet
+          : TujuanRefund.rekening,
+      namaBank: bank,
+      nomor: j['no_rekening'] as String? ?? '',
+      atasNama: j['atas_nama'] as String? ?? '',
+      diajukanPada:
+          DateTime.tryParse(j['diajukan_pada'] as String? ?? '')?.toLocal() ??
+          DateTime.now(),
+      status: StatusRefund.dariServer(j['status'] as String?),
+      alasanPenolakan: j['alasan_penolakan'] as String?,
+      referensiTransfer: j['referensi_transfer'] as String?,
+    );
+  }
 
   /// Nomor tujuan yang disamarkan, misal "•••• 7890".
   String get nomorSamar =>
       nomor.length <= 4 ? nomor : '•••• ${nomor.substring(nomor.length - 4)}';
+
+  /// Refund ditolak Admin: pelanggan boleh mengajukan lagi.
+  bool get bisaDiajukanUlang => status == StatusRefund.ditolak;
 }
 
-/// Sumber tunggal pengajuan refund pelanggan (data tiruan).
-// TODO(backend): ganti dengan API pengajuan_dana (jenis refund).
+/// Pengajuan refund pelanggan lewat `POST /api/pesanan/{id}/refund`.
+/// Status terbaru ikut dimuat bersama riwayat pesanan.
 class RefundService {
   RefundService._();
 
@@ -56,34 +93,48 @@ class RefundService {
   static const daftarBank = ['BCA', 'BNI', 'BRI', 'Mandiri'];
   static const daftarEWallet = ['DANA', 'OVO', 'ShopeePay', 'GoPay'];
 
-  /// Pengajuan per kode pesanan.
+  /// Pengajuan per kode pesanan (misal `#AC-000101`).
   final ValueNotifier<Map<String, PengajuanRefund>> pengajuan = ValueNotifier(
-    _awal,
+    const {},
   );
 
   PengajuanRefund? untuk(String kodePesanan) => pengajuan.value[kodePesanan];
 
-  /// Mengembalikan pesan galat bila refund untuk pesanan ini sudah diajukan.
-  String? ajukan(PengajuanRefund refund) {
-    if (pengajuan.value.containsKey(refund.kodePesanan)) {
-      return 'Refund untuk pesanan ini sudah diajukan';
+  /// Simpan status refund dari data pesanan server (`null` = belum ada).
+  void simpanDariServer(String kode, Object? json) {
+    final baru = Map.of(pengajuan.value);
+    if (json is Map<String, dynamic>) {
+      baru[kode] = PengajuanRefund.dariJson(kode, json);
+    } else {
+      baru.remove(kode);
     }
-    pengajuan.value = {...pengajuan.value, refund.kodePesanan: refund};
-    return null;
+    pengajuan.value = baru;
   }
 
-  void reset() => pengajuan.value = _awal;
+  /// Ajukan refund untuk pesanan [idPesanan]. Mengembalikan pesan galat
+  /// atau `null` bila berhasil.
+  Future<String?> ajukan({
+    required int idPesanan,
+    required String kodePesanan,
+    required String namaBank,
+    required String nomor,
+    required String atasNama,
+  }) async {
+    try {
+      final res = await ApiClient.post('/pesanan/$idPesanan/refund', {
+        'nama_bank': namaBank,
+        'no_rekening': nomor,
+        'atas_nama': atasNama,
+      });
+      simpanDariServer(
+        kodePesanan,
+        (res['data'] as Map<String, dynamic>?)?['refund'],
+      );
+      return null;
+    } on ApiException catch (e) {
+      return e.pesan;
+    }
+  }
 
-  static final _awal = {
-    '#AC-6712': PengajuanRefund(
-      kodePesanan: '#AC-6712',
-      nominal: 100000,
-      tujuan: TujuanRefund.eWallet,
-      namaBank: 'DANA',
-      nomor: '081234567890',
-      atasNama: 'Pelanggan Contoh',
-      diajukanPada: DateTime(2026, 8, 15, 18, 0),
-      status: StatusRefund.selesai,
-    ),
-  };
+  void reset() => pengajuan.value = const {};
 }

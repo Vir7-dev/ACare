@@ -26,7 +26,8 @@ void main() {
     await bukaShell(tester);
 
     expect(find.text('Selamat Datang!'), findsOneWidget);
-    expect(find.text('SERVIS TERAKHIR'), findsOneWidget);
+    // Belum pernah servis: kartu Servis Terakhir disembunyikan.
+    expect(find.text('SERVIS TERAKHIR'), findsNothing);
     expect(find.text('Kategori Layanan'), findsOneWidget);
     expect(find.text('Sedang Berlangsung'), findsOneWidget);
   });
@@ -46,6 +47,11 @@ void main() {
     await tester.tap(find.text('Lihat Detail'));
     await tester.pumpAndSettle();
     expect(find.text('Layanan AC'), findsOneWidget);
+    // Setiap layanan menampilkan deskripsi lengkap dari katalog server.
+    expect(
+      find.textContaining('Membersihkan filter, evaporator'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Pilih').first);
     await tester.pumpAndSettle();
@@ -92,7 +98,28 @@ void main() {
     expect(cuci.ikon, Icons.water_drop_outlined);
   });
 
-  testWidgets('Lonceng membuka daftar notifikasi', (tester) async {
+  testWidgets('Lonceng membuka daftar notifikasi dari server', (tester) async {
+    ServerPalsu.aktif.notifikasi.addAll([
+      {
+        'id': 1,
+        'id_penerima': 1,
+        'judul': 'Pembayaran berhasil',
+        'isi': 'Pembayaran sudah kami terima.',
+        'tipe': 'pembayaran_berhasil',
+        'dibaca': true,
+        'dibuat_pada': DateTime(2026, 11, 20).toIso8601String(),
+      },
+      {
+        'id': 2,
+        'id_penerima': 1,
+        'judul': 'Waktunya servis berkala',
+        'isi': 'Sudah 3 bulan sejak servis terakhir.',
+        'tipe': 'pengingat',
+        'dibaca': false,
+        'dibuat_pada': DateTime(2026, 11, 25).toIso8601String(),
+      },
+    ]);
+    await ServerPalsu.masukPelanggan();
     await bukaShell(tester);
 
     await tester.tap(find.byIcon(Icons.notifications_none));
@@ -106,6 +133,36 @@ void main() {
     await tester.tap(find.text('Waktunya servis berkala'));
     await tester.pump();
     expect(NotifikasiService.instance.belumDibaca, 0);
+    await tester.pumpAndSettle();
+    // Tanda dibaca tersimpan di server.
+    expect(ServerPalsu.aktif.notifikasi.last['dibaca'], isTrue);
+    expect(ServerPalsu.aktif.log, contains('POST /notifikasi/2/dibaca'));
+    NotifikasiService.instance.reset();
+  });
+
+  testWidgets('Notifikasi hanya lewat lonceng: tidak ada menu di Profil', (
+    tester,
+  ) async {
+    ServerPalsu.aktif.notifikasi.add({
+      'id': 1,
+      'id_penerima': 1,
+      'judul': 'Teknisi menuju lokasi',
+      'isi': 'Teknisi sedang dalam perjalanan.',
+      'tipe': 'pesanan',
+      'dibaca': false,
+      'dibuat_pada': DateTime(2026, 11, 25).toIso8601String(),
+    });
+    await ServerPalsu.masukPelanggan();
+    await bukaShell(tester);
+    await tester.pumpAndSettle();
+
+    // Titik merah di lonceng menandai notifikasi belum dibaca.
+    expect(find.byKey(const Key('titik-notifikasi')), findsOneWidget);
+
+    await tester.tap(find.text('Profil').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Ubah Kata Sandi'), findsOneWidget);
+    expect(find.text('Notifikasi'), findsNothing);
     NotifikasiService.instance.reset();
   });
 }

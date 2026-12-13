@@ -58,7 +58,8 @@ class DompetController extends Controller
                     'potongan_platform' => (int) round((float) $p->pendapatan_platform),
                     'persentase_platform' => (float) $p->persentase_platform,
                     'diterima' => (int) round((float) $p->pendapatan_teknisi),
-                    'rating' => $pesanan->ratingUlasan?->rating,
+                    // Ulasan yang disembunyikan Admin tidak ditampilkan.
+                    'rating' => $pesanan->ratingUlasan?->ditampilkan ? $pesanan->ratingUlasan->rating : null,
                 ];
             })->values(),
             'meta' => ['halaman' => $halaman->currentPage(), 'halaman_terakhir' => $halaman->lastPage()],

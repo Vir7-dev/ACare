@@ -7,10 +7,11 @@ use App\Models\DokumenVerifikasi;
 use App\Models\Pengguna;
 use App\Models\Pesanan;
 use App\Models\Teknisi;
-use App\Support\StatusAdmin;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PenggunaController extends Controller
 {
@@ -44,8 +45,6 @@ class PenggunaController extends Controller
      */
     public static function daftarPengguna(): array
     {
-        $dokumenTersimpan = StatusAdmin::ambil('dokumen') ?? [];
-
         $penggunaList = Pengguna::query()
             ->whereIn('role', [Pengguna::ROLE_PELANGGAN, Pengguna::ROLE_TEKNISI])
             ->with([
@@ -56,7 +55,7 @@ class PenggunaController extends Controller
             ->orderByDesc('dibuat_pada')
             ->get();
 
-        return $penggunaList->map(function (Pengguna $u) use ($dokumenTersimpan): array {
+        return $penggunaList->map(function (Pengguna $u): array {
             $isTeknisi = $u->role === Pengguna::ROLE_TEKNISI;
             $teknisi = $u->teknisi;
 
@@ -69,12 +68,8 @@ class PenggunaController extends Controller
 
             $dokumen = [];
             if ($isTeknisi && $teknisi) {
-                $dokumen = $teknisi->dokumen->map(function (DokumenVerifikasi $d) use ($u, $teknisi, $dokumenTersimpan): array {
-                    $kunci = $u->id_pengguna.':'.$d->id_dokumen;
-                    $statusTersimpan = $dokumenTersimpan[$kunci] ?? null;
-
-                    $status = $statusTersimpan
-                        ?? ($teknisi->status_verifikasi === 'terverifikasi' ? 'valid' : 'menunggu');
+                $dokumen = $teknisi->dokumen->map(function (DokumenVerifikasi $d): array {
+                    $status = $d->status ?: DokumenVerifikasi::MENUNGGU;
 
                     $namaFile = $d->path_file ? basename((string) $d->path_file) : 'dokumen-'.$d->id_dokumen;
                     $labelJenis = $d->jenis_dokumen ?: 'Dokumen Verifikasi';
@@ -89,7 +84,8 @@ class PenggunaController extends Controller
                         'id' => (string) $d->id_dokumen,
                         'nama' => $labelJenis,
                         'file' => $namaFile,
-                        'path' => $d->path_file,
+                        // Berkas asli dari disk privat, hanya untuk Admin yang masuk.
+                        'url' => route('admin.pengguna.dokumen.lihat', $d->id_dokumen),
                         'deskripsi' => $labelJenis,
                         'status' => $status,
                         'catatan' => $catatan,
@@ -162,8 +158,6 @@ class PenggunaController extends Controller
             ->get()
             ->keyBy('id_pengguna');
 
-        $dokumenTersimpan = StatusAdmin::ambil('dokumen') ?? [];
-
         foreach ($data['perubahan'] as $ubah) {
             $idTeknisi = (int) $ubah['id'];
             $teknisi = $teknisiMap->get($idTeknisi);
@@ -178,11 +172,9 @@ class PenggunaController extends Controller
 
             if (($data['massal'] ?? false) && $ubah['status'] === 'terverifikasi') {
                 $dokumenKosong = $teknisi->dokumen->isEmpty();
-                $adaYangTidakValid = $teknisi->dokumen->contains(function (DokumenVerifikasi $d) use ($idTeknisi, $dokumenTersimpan): bool {
-                    $statusDok = $dokumenTersimpan[$idTeknisi.':'.$d->id_dokumen] ?? 'menunggu';
-
-                    return $statusDok !== 'valid';
-                });
+                $adaYangTidakValid = $teknisi->dokumen->contains(
+                    fn (DokumenVerifikasi $d): bool => $d->status !== DokumenVerifikasi::VALID,
+                );
 
                 if ($dokumenKosong || $adaYangTidakValid) {
                     return response()->json([
@@ -240,9 +232,28 @@ class PenggunaController extends Controller
             return response()->json(['pesan' => 'Dokumen tidak ditemukan.'], 404);
         }
 
-        StatusAdmin::simpan('dokumen', ((int) $data['id']).':'.((int) $data['dokumen_id']), $data['status']);
+        $dokumen->update([
+            'status' => $data['status'],
+            'diperiksa_pada' => $data['status'] === DokumenVerifikasi::MENUNGGU ? null : now(),
+        ]);
 
         return response()->json(['ok' => true]);
+    }
+
+    /**
+     * Tampilkan berkas asli dokumen teknisi (disk privat) untuk pratinjau
+     * Admin. Tidak ada URL publik ke berkas ini.
+     */
+    public function lihatDokumen(int $idDokumen): StreamedResponse
+    {
+        $dokumen = DokumenVerifikasi::query()->findOrFail($idDokumen);
+        $disk = Storage::disk(DokumenVerifikasi::DISK);
+        abort_unless($dokumen->path_file && $disk->exists($dokumen->path_file), 404);
+
+        return $disk->response($dokumen->path_file, null, [
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function index(Request $request)

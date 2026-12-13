@@ -14,8 +14,8 @@ use Illuminate\Support\Facades\DB;
  * Perpindahan status pesanan yang melibatkan lebih dari satu pihak:
  * pembayaran lunas, pencarian dan tawaran teknisi, biaya tambahan, selesai.
  *
- * Batas waktu (tawaran 30 detik, persetujuan biaya 5 menit, pencarian
- * 15 menit) diperiksa lewat perbarui(): dipanggil setiap ada permintaan
+ * Batas waktu (tawaran 30 detik, persetujuan biaya 5 menit, bayar biaya
+ * perbaikan 15 menit, pencarian 15 menit) diperiksa lewat perbarui(): dipanggil setiap ada permintaan
  * yang menyangkut pesanan itu, dan tiap menit oleh perintah pesanan:proses.
  */
 class AlurPesanan
@@ -50,12 +50,20 @@ class AlurPesanan
                 if ($pesanan->status_pesanan === Pesanan::MENCARI_TEKNISI) {
                     $pesanan->update(['pencarian_dimulai_pada' => now(), 'teknisi_menolak' => []]);
                     $this->tawarkanBerikutnya($pesanan);
+                } elseif ($pesanan->status_pesanan === Pesanan::TERJADWAL) {
+                    // Pesanan terjadwal: teknisi sudah ditentukan, tidak dicari.
+                    app(JadwalServis::class)->sudahDibayar($pesanan);
                 } elseif ($pesanan->status_pesanan === Pesanan::DIBATALKAN) {
                     // Dibayar setelah dibatalkan: dana ditahan untuk refund.
                     $pembayaran->update(['status_pembayaran' => Pembayaran::TERTAHAN]);
                 }
             } elseif ($pesanan->status_pesanan === Pesanan::MENUNGGU_PEMBAYARAN) {
-                $this->selesai($pesanan);
+                // Biaya perbaikan lunas: teknisi melanjutkan perbaikan.
+                $pesanan->update(['status_pesanan' => Pesanan::DIKERJAKAN, 'dikerjakan_pada' => now()]);
+            } elseif ($pembayaran->jenis_pembayaran === Pembayaran::PELUNASAN) {
+                // Dibayar setelah batas bayar lewat (pesanan sudah lanjut
+                // dengan biaya awal): dana ditahan untuk refund.
+                $pembayaran->update(['status_pembayaran' => Pembayaran::TERTAHAN]);
             }
         });
     }
@@ -68,10 +76,15 @@ class AlurPesanan
      */
     public function perbarui(Pesanan $pesanan): Pesanan
     {
-        if ($pesanan->status_pesanan === Pesanan::MENCARI_TEKNISI && $pesanan->pencarian_dimulai_pada) {
+        if (in_array($pesanan->status_pesanan, Pesanan::STATUS_JADWAL, true)) {
+            app(JadwalServis::class)->perbarui($pesanan);
+            $pesanan->refresh();
+        } elseif ($pesanan->status_pesanan === Pesanan::MENCARI_TEKNISI && $pesanan->pencarian_dimulai_pada) {
             $this->perbaruiPencarian($pesanan);
         } elseif ($pesanan->batasPersetujuanLewat()) {
             $this->tanggapiBiaya($pesanan, false);
+        } elseif ($pesanan->batasBayarBiayaLewat()) {
+            $this->batalBayarBiaya($pesanan);
         }
 
         return $pesanan;
@@ -128,13 +141,16 @@ class AlurPesanan
         $sedangDitawari = Pesanan::query()->where('status_pesanan', Pesanan::MENCARI_TEKNISI)
             ->whereKeyNot($pesanan->id_pesanan)
             ->whereNotNull('id_teknisi_ditawari')->pluck('id_teknisi_ditawari');
+        // Teknisi yang jadwalnya bertabrakan dengan perkiraan waktu pesanan ini.
+        $berjadwal = app(JadwalServis::class)
+            ->teknisiBerjadwal(Pesanan::rentangSekarang($pesanan->durasiKerjaMenit()));
 
         return Teknisi::query()
             ->where('status_verifikasi', 'terverifikasi')
             ->where('status_ketersediaan', 'tersedia')
             ->whereNotNull('latitude')
             ->where('lokasi_diperbarui_pada', '>=', now()->subMinutes(self::LOKASI_KEDALUWARSA_MENIT))
-            ->whereNotIn('id_pengguna', [...$menolak, ...$sibuk, ...$sedangDitawari])
+            ->whereNotIn('id_pengguna', [...$menolak, ...$sibuk, ...$sedangDitawari, ...$berjadwal])
             ->whereHas('pengguna', fn ($q) => $q->where('status_akun', 'aktif'))
             ->get()
             ->map(fn (Teknisi $t) => [$t, Jarak::km(
@@ -228,48 +244,79 @@ class AlurPesanan
 
     /**
      * Pelanggan menyetujui atau menolak biaya (menolak juga terjadi otomatis
-     * bila lewat 5 menit). Setelah itu teknisi melanjutkan pekerjaan.
+     * bila lewat 5 menit).
+     *
+     * Disetujui: biaya perbaikan langsung ditagih (transaksi kedua) dan
+     * teknisi baru memperbaiki setelah lunas, paling lambat
+     * Pesanan::BATAS_BAYAR_BIAYA_MENIT. Ditolak: teknisi melanjutkan
+     * pekerjaan dengan biaya awal saja.
      */
     public function tanggapiBiaya(Pesanan $pesanan, bool $setuju): void
     {
         DB::transaction(function () use ($pesanan, $setuju) {
             $pesanan->status_biaya = $setuju ? Pesanan::BIAYA_DISETUJUI : Pesanan::BIAYA_DITOLAK;
             $pesanan->biaya_ditanggapi_pada = now();
+            $pesanan->total_biaya = $pesanan->hitungTotalBiaya();
+            $sisa = round($pesanan->total_biaya - $pesanan->totalDibayar(), 2);
+
+            if ($setuju && $sisa > 0) {
+                $pesanan->status_pesanan = Pesanan::MENUNGGU_PEMBAYARAN;
+                $pesanan->menunggu_pembayaran_pada = now();
+                $pesanan->save();
+                $pesanan->pembayaran()->create([
+                    'jenis_pembayaran' => Pembayaran::PELUNASAN,
+                    'jumlah_bayar' => $sisa,
+                    'status_pembayaran' => Pembayaran::MENUNGGU,
+                ]);
+
+                return;
+            }
+
             $pesanan->status_pesanan = Pesanan::DIKERJAKAN;
             $pesanan->dikerjakan_pada = now();
             $pesanan->save();
-            $pesanan->update(['total_biaya' => $pesanan->hitungTotalBiaya()]);
+        });
+    }
+
+    /**
+     * Biaya perbaikan tidak dibayar: pelanggan membatalkannya atau batas
+     * bayar lewat. Tagihan hangus, biaya dianggap ditolak, dan teknisi
+     * melanjutkan pekerjaan dengan biaya awal saja.
+     */
+    public function batalBayarBiaya(Pesanan $pesanan): void
+    {
+        DB::transaction(function () use ($pesanan) {
+            $pesanan = Pesanan::query()->lockForUpdate()->find($pesanan->id_pesanan) ?? $pesanan;
+            if ($pesanan->status_pesanan !== Pesanan::MENUNGGU_PEMBAYARAN) {
+                return;
+            }
+
+            $pesanan->pembayaran()
+                ->where('jenis_pembayaran', Pembayaran::PELUNASAN)
+                ->where('status_pembayaran', Pembayaran::MENUNGGU)
+                ->get()
+                ->each->update(['status_pembayaran' => Pembayaran::KEDALUWARSA]);
+
+            $pesanan->status_biaya = Pesanan::BIAYA_DITOLAK;
+            $pesanan->total_biaya = $pesanan->hitungTotalBiaya();
+            $pesanan->status_pesanan = Pesanan::DIKERJAKAN;
+            $pesanan->dikerjakan_pada = now();
+            $pesanan->save();
         });
     }
 
     // ---------- Selesai ----------
 
     /**
-     * Teknisi selesai bekerja. Bila ada biaya perbaikan yang belum dibayar,
-     * pelanggan diminta melunasi; bila tidak, pesanan langsung selesai.
+     * Teknisi selesai bekerja. Semua biaya sudah dibayar sebelum perbaikan
+     * (biaya awal saat memesan, biaya perbaikan saat disetujui), jadi
+     * pesanan langsung selesai.
      */
     public function selesaiDikerjakan(Pesanan $pesanan, ?string $catatan): void
     {
         DB::transaction(function () use ($pesanan, $catatan) {
-            $total = $pesanan->hitungTotalBiaya();
-            $pesanan->update(['catatan_pengerjaan' => $catatan, 'total_biaya' => $total]);
-            $sisa = round($total - $pesanan->totalDibayar(), 2);
-
-            if ($sisa <= 0) {
-                $this->selesai($pesanan);
-
-                return;
-            }
-
-            $pesanan->update([
-                'status_pesanan' => Pesanan::MENUNGGU_PEMBAYARAN,
-                'menunggu_pembayaran_pada' => now(),
-            ]);
-            $pesanan->pembayaran()->create([
-                'jenis_pembayaran' => Pembayaran::PELUNASAN,
-                'jumlah_bayar' => $sisa,
-                'status_pembayaran' => Pembayaran::MENUNGGU,
-            ]);
+            $pesanan->update(['catatan_pengerjaan' => $catatan, 'total_biaya' => $pesanan->hitungTotalBiaya()]);
+            $this->selesai($pesanan);
         });
     }
 

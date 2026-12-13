@@ -796,12 +796,23 @@ function initKelolaPengguna() {
                     </template>
                 </div>
 
-                <!-- Pratinjau berkas -->
-                <div class="rounded-lg border border-dashed border-slate-400 bg-slate-50 p-8 text-center">
-                    <iconify-icon icon="lucide:file-text" width="36" height="36" class="text-slate-500" aria-hidden="true"></iconify-icon>
-                    <p class="mt-2 text-sm font-semibold text-navy" x-text="previewDoc ? previewDoc.file : ''"></p>
-                    <p class="text-sm text-slate-600 mt-1" x-text="previewDoc ? previewDoc.catatan : ''"></p>
-                    <p class="text-xs text-slate-500 mt-3">Pratinjau berkas asli belum tersedia karena penyimpanan berkas belum terhubung ke server.</p>
+                <!-- Pratinjau berkas asli (disk privat, lewat rute Admin) -->
+                <div class="rounded-lg border border-slate-300 bg-slate-50 p-2 text-center">
+                    <template x-if="previewDoc && previewDoc.url && !previewDoc.gagalMuat">
+                        <a :href="previewDoc.url" target="_blank" rel="noopener" title="Buka ukuran penuh di tab baru">
+                            <img :src="previewDoc.url" :alt="'Berkas ' + previewDoc.nama"
+                                 x-on:error="previewDoc.gagalMuat = true"
+                                 class="mx-auto max-h-[60vh] w-auto rounded object-contain">
+                        </a>
+                    </template>
+                    <template x-if="!previewDoc || !previewDoc.url || previewDoc.gagalMuat">
+                        <div class="p-6">
+                            <iconify-icon icon="lucide:file-x" width="36" height="36" class="text-slate-500" aria-hidden="true"></iconify-icon>
+                            <p class="mt-2 text-sm font-semibold text-navy">Berkas tidak ditemukan di server</p>
+                            <p class="text-xs text-slate-500 mt-1">Minta teknisi mengunggah ulang dokumen ini.</p>
+                        </div>
+                    </template>
+                    <p class="text-xs text-slate-600 mt-2" x-text="previewDoc ? previewDoc.catatan : ''"></p>
                 </div>
 
                 <!-- Tombol Aksi Pemeriksaan Dokumen (Tandai Valid / Tidak Valid) -->

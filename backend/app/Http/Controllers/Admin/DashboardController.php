@@ -16,6 +16,9 @@ use Illuminate\Support\Collection;
 
 class DashboardController extends Controller
 {
+    /** Zona waktu tampilan dashboard. */
+    private const ZONA = 'Asia/Jakarta';
+
     private const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
     private const STATUS_VERIFIKASI_TERVERIFIKASI = 'terverifikasi';
@@ -70,7 +73,8 @@ class DashboardController extends Controller
      */
     private function dataPeriode(): array
     {
-        $hariIni = now();
+        // Hari dan jam dihitung dalam WIB (data di database dalam UTC).
+        $hariIni = now(self::ZONA);
         $teknisiAktif = Teknisi::query()
             ->where('status_verifikasi', self::STATUS_VERIFIKASI_TERVERIFIKASI)
             ->count();
@@ -79,7 +83,7 @@ class DashboardController extends Controller
         $mulaiHari = $hariIni->copy()->startOfDay();
         $akhirHari = $hariIni->copy()->endOfDay();
         $pesananHari = Pesanan::query()
-            ->whereBetween('dibuat_pada', [$mulaiHari, $akhirHari])
+            ->whereBetween('dibuat_pada', [$mulaiHari->copy()->utc(), $akhirHari->copy()->utc()])
             ->get();
 
         $slotJam = [
@@ -99,10 +103,10 @@ class DashboardController extends Controller
         foreach ($slotJam as [$label, $jamAwal, $jamAkhir]) {
             $labelsHari[] = $label;
             $itemSlot = $pesananHari->filter(function (Pesanan $p) use ($jamAwal, $jamAkhir): bool {
-                if (!$p->dibuat_pada) {
+                if (! $p->dibuat_pada) {
                     return false;
                 }
-                $jam = (int) $p->dibuat_pada->format('H');
+                $jam = (int) $p->dibuat_pada->copy()->timezone(self::ZONA)->format('H');
 
                 return $jam >= $jamAwal && $jam <= $jamAkhir;
             });
@@ -116,7 +120,7 @@ class DashboardController extends Controller
         $mulai7Hari = $hariIni->copy()->subDays(6)->startOfDay();
         $akhir7Hari = $hariIni->copy()->endOfDay();
         $pesanan7Hari = Pesanan::query()
-            ->whereBetween('dibuat_pada', [$mulai7Hari, $akhir7Hari])
+            ->whereBetween('dibuat_pada', [$mulai7Hari->copy()->utc(), $akhir7Hari->copy()->utc()])
             ->get();
 
         $labels7 = [];
@@ -130,7 +134,7 @@ class DashboardController extends Controller
             $labels7[] = $tgl->day.' '.self::BULAN[$tgl->month - 1];
 
             $itemHari = $pesanan7Hari->filter(
-                fn (Pesanan $p): bool => optional($p->dibuat_pada)->format('Y-m-d') === $kunciTgl
+                fn (Pesanan $p): bool => $p->dibuat_pada?->copy()->timezone(self::ZONA)->format('Y-m-d') === $kunciTgl
             );
 
             $selesai7[] = $itemHari->where('status_pesanan', Pesanan::SELESAI)->count();
@@ -142,7 +146,7 @@ class DashboardController extends Controller
         $mulai30Hari = $hariIni->copy()->subDays(29)->startOfDay();
         $akhir30Hari = $hariIni->copy()->endOfDay();
         $pesanan30Hari = Pesanan::query()
-            ->whereBetween('dibuat_pada', [$mulai30Hari, $akhir30Hari])
+            ->whereBetween('dibuat_pada', [$mulai30Hari->copy()->utc(), $akhir30Hari->copy()->utc()])
             ->get();
 
         $labels30 = [];
@@ -157,10 +161,10 @@ class DashboardController extends Controller
                 $akhirKelompok = $akhir30Hari->copy();
             }
 
-            $labels30[] = $awalKelompok->day.' '.self::BULAN[$awalKelompok->month - 1] .'-'.$akhirKelompok->day.' '.self::BULAN[$akhirKelompok->month - 1];
+            $labels30[] = $awalKelompok->day.' '.self::BULAN[$awalKelompok->month - 1].'-'.$akhirKelompok->day.' '.self::BULAN[$akhirKelompok->month - 1];
 
             $itemKelompok = $pesanan30Hari->filter(function (Pesanan $p) use ($awalKelompok, $akhirKelompok): bool {
-                if (!$p->dibuat_pada) {
+                if (! $p->dibuat_pada) {
                     return false;
                 }
 
@@ -209,8 +213,8 @@ class DashboardController extends Controller
     private function dataKustom(string $dari, string $sampai, int $teknisiAktif): ?array
     {
         try {
-            $mulai = Carbon::createFromFormat('Y-m-d', $dari)->startOfDay();
-            $akhir = Carbon::createFromFormat('Y-m-d', $sampai)->endOfDay();
+            $mulai = Carbon::createFromFormat('Y-m-d', $dari, self::ZONA)->startOfDay();
+            $akhir = Carbon::createFromFormat('Y-m-d', $sampai, self::ZONA)->endOfDay();
         } catch (\Throwable) {
             return null;
         }
@@ -220,7 +224,7 @@ class DashboardController extends Controller
         }
 
         $pesanan = Pesanan::query()
-            ->whereBetween('dibuat_pada', [$mulai, $akhir])
+            ->whereBetween('dibuat_pada', [$mulai->copy()->utc(), $akhir->copy()->utc()])
             ->get();
 
         $totalHari = $mulai->copy()->startOfDay()->diffInDays($akhir->copy()->startOfDay()) + 1;
@@ -238,7 +242,7 @@ class DashboardController extends Controller
                 $labels[] = $tgl->day.' '.self::BULAN[$tgl->month - 1];
 
                 $item = $pesanan->filter(
-                    fn (Pesanan $p): bool => optional($p->dibuat_pada)->format('Y-m-d') === $kunciTgl
+                    fn (Pesanan $p): bool => $p->dibuat_pada?->copy()->timezone(self::ZONA)->format('Y-m-d') === $kunciTgl
                 );
 
                 $selesai[] = $item->where('status_pesanan', Pesanan::SELESAI)->count();
@@ -261,7 +265,7 @@ class DashboardController extends Controller
                     .'–'.$akhirKelompok->day.' '.self::BULAN[$akhirKelompok->month - 1];
 
                 $item = $pesanan->filter(function (Pesanan $p) use ($awalKelompok, $akhirKelompok): bool {
-                    if (!$p->dibuat_pada) {
+                    if (! $p->dibuat_pada) {
                         return false;
                     }
 
@@ -348,7 +352,7 @@ class DashboardController extends Controller
         if ($detailLayanan?->nama_item) {
             return $detailLayanan->nama_item;
         }
-        if (is_array($pesanan->detail_layanan) && !empty($pesanan->detail_layanan['jenis_pekerjaan'])) {
+        if (is_array($pesanan->detail_layanan) && ! empty($pesanan->detail_layanan['jenis_pekerjaan'])) {
             return (string) $pesanan->detail_layanan['jenis_pekerjaan'];
         }
 
@@ -357,10 +361,10 @@ class DashboardController extends Controller
             $pesanan->pk ? $pesanan->pk.' PK' : null,
         ]);
 
-        return !empty($parts) ? implode(' ', $parts) : 'Layanan AC';
+        return ! empty($parts) ? implode(' ', $parts) : 'Layanan AC';
     }
 
-public function index(Request $request): View
+    public function index(Request $request): View
     {
         $periode = $this->dataPeriode();
         $teknisiAktif = $periode['30hari']['ringkasan']['teknisi'] ?? 0;
@@ -386,7 +390,7 @@ public function index(Request $request): View
             ->get();
 
         $transaksi = $pesananTerbaru->map(function (Pesanan $p): array {
-            $waktu = $p->dibuat_pada ? Carbon::parse($p->dibuat_pada) : null;
+            $waktu = $p->dibuat_pada?->copy()->timezone(self::ZONA);
 
             return [
                 'id' => (string) $p->id_pesanan,

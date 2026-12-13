@@ -15,7 +15,7 @@ class RatingUlasan extends Model
 
     protected $primaryKey = 'id_rating';
 
-    protected $fillable = ['id_pesanan', 'rating', 'ulasan', 'tag', 'ditampilkan'];
+    protected $fillable = ['id_pesanan', 'rating', 'ulasan', 'tag', 'ditampilkan', 'alasan_disembunyikan'];
 
     protected function casts(): array
     {

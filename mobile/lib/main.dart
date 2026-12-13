@@ -38,14 +38,11 @@ class _ACareAppState extends State<ACareApp> {
   /// Notifikasi datang saat aplikasi dibuka: Android tidak menampilkannya,
   /// jadi tampilkan di dalam aplikasi dan simpan di daftar notifikasi.
   void _pushDiterima(PesanPush p) {
-    final tipe = switch (p.tipe) {
-      'pembayaran_berhasil' ||
-      'pelunasan' ||
-      'pelunasan_diterima' => TipeNotifikasi.pembayaran,
-      'tanpa_teknisi' => TipeNotifikasi.refund,
-      _ => TipeNotifikasi.pesanan,
-    };
-    NotifikasiService.instance.tambah(p.judul, p.isi, tipe);
+    NotifikasiService.instance.tambah(
+      p.judul,
+      p.isi,
+      TipeNotifikasi.dariServer(p.tipe),
+    );
     pesanKey.currentState
       ?..hideCurrentSnackBar()
       ..showSnackBar(

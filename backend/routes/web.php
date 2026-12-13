@@ -41,6 +41,8 @@ Route::middleware('admin.auth')->group(function (): void {
     // Endpoint aksi POST
     Route::post('/admin/pengguna/status', [PenggunaController::class, 'ubahStatus'])->name('admin.pengguna.status');
     Route::post('/admin/pengguna/dokumen', [PenggunaController::class, 'ubahDokumen'])->name('admin.pengguna.dokumen');
+    Route::get('/admin/pengguna/dokumen/{idDokumen}', [PenggunaController::class, 'lihatDokumen'])
+        ->whereNumber('idDokumen')->name('admin.pengguna.dokumen.lihat');
     Route::post('/admin/pengaduan/status', [PengaduanController::class, 'ubahStatus'])->name('admin.pengaduan.status');
     Route::post('/admin/ulasan/status', [UlasanController::class, 'ubahStatus'])->name('admin.ulasan.status');
     Route::post('/admin/pencairan/status', [PencairanController::class, 'ubahStatus'])->name('admin.pencairan.status');

@@ -8,6 +8,18 @@ class SesiPengguna {
   static const _kAkunNama = 'akun_nama';
   static const _kTelepon = 'telepon';
   static const _kEmail = 'email';
+  static const _kOnboarding = 'onboarding_selesai';
+
+  /// Panduan awal sudah dilihat (atau dilewati) di perangkat ini.
+  static Future<bool> onboardingSelesai() async {
+    final p = await SharedPreferences.getInstance();
+    return p.getBool(_kOnboarding) ?? false;
+  }
+
+  static Future<void> selesaiOnboarding() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setBool(_kOnboarding, true);
+  }
 
   static Future<bool> sudahMasuk() async {
     final p = await SharedPreferences.getInstance();

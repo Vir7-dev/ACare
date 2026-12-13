@@ -37,5 +37,6 @@
         <env name="XENDIT_WEBHOOK_TOKEN" value=""/>
         <env name="FIREBASE_CREDENTIALS" value=""/>
         <env name="FIREBASE_PROJECT_ID" value=""/>
+        <env name="RUTE_AKTIF" value="false"/>
     </php>
 </phpunit>

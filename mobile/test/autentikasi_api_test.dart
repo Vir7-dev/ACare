@@ -29,7 +29,7 @@ void main() {
     final f = find.byType(TextFormField);
     await tester.enterText(f.at(0), 'Orang Lain');
     await tester.enterText(f.at(1), '+62 811-1111-1111');
-    await tester.enterText(f.at(2), 'DINA@gmail.com');
+    await tester.enterText(f.at(2), 'PELANGGAN@gmail.com');
     await tester.enterText(f.at(3), 'rahasia123');
     await tester.enterText(f.at(4), 'rahasia123');
     await tester.pump();
@@ -49,16 +49,13 @@ void main() {
     ukuranHp(tester);
     await tester.pumpWidget(const MaterialApp(home: MasukPage()));
 
-    await tester.enterText(find.byType(TextFormField).at(0), 'dina@gmail.com');
+    await tester.enterText(find.byType(TextFormField).at(0), 'pelanggan@gmail.com');
     await tester.enterText(find.byType(TextFormField).at(1), 'salah12345');
     await tester.pump();
     await tester.tap(find.widgetWithText(ElevatedButton, 'Masuk'));
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('Email/nomor telepon atau kata sandi salah.'),
-      findsOneWidget,
-    );
+    expect(find.text('Email atau kata sandi salah.'), findsOneWidget);
     expect(await ApiClient.token(), isNull);
   });
 
@@ -90,7 +87,7 @@ void main() {
     tester,
   ) async {
     await AuthService.login(
-      'dina@gmail.com',
+      'pelanggan@gmail.com',
       ServerPalsu.sandiContoh,
       UserRole.pelanggan,
     );
@@ -111,7 +108,7 @@ void main() {
     tester,
   ) async {
     await AuthService.login(
-      'dina@gmail.com',
+      'pelanggan@gmail.com',
       ServerPalsu.sandiContoh,
       UserRole.pelanggan,
     );
@@ -141,6 +138,8 @@ void main() {
 
       expect(find.text('Rizky Pratama'), findsWidgets);
       expect(find.text('Honda Beat'), findsOneWidget);
+      // Nama & email terkunci (ikon gembok), tetap tidak bisa diedit.
+      expect(find.byKey(const Key('ikon-terkunci')), findsNWidgets(2));
 
       await tester.tap(find.text('Edit Profil'));
       await tester.pump();
@@ -187,6 +186,31 @@ void main() {
     );
     await tester.ensureVisible(find.text('Simpan Perubahan'));
     await tester.tap(find.text('Simpan Perubahan'));
+    await tester.pumpAndSettle();
+
+    // Ganti rekening meminta kata sandi; kata sandi salah ditolak server.
+    expect(find.text('Konfirmasi kata sandi'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('kata-sandi-rekening')),
+      'salah123',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('konfirmasi-kata-sandi-rekening')));
+    await tester.pumpAndSettle();
+    expect(find.text('Kata sandi tidak sesuai.'), findsOneWidget);
+    final sebelum =
+        ServerPalsu.aktif.akun[1]['teknisi'] as Map<String, dynamic>;
+    expect(sebelum['no_rekening'], isNot('9876543210'));
+
+    await tester.ensureVisible(find.text('Simpan Perubahan'));
+    await tester.tap(find.text('Simpan Perubahan'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('kata-sandi-rekening')),
+      ServerPalsu.sandiContoh,
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('konfirmasi-kata-sandi-rekening')));
     await tester.pumpAndSettle();
 
     final t = ServerPalsu.aktif.akun[1]['teknisi'] as Map<String, dynamic>;

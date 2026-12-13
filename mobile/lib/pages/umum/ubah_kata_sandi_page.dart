@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../services/auth_service.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/auth_text_field.dart';
 import '../../widgets/validasi_form.dart';
 
 /// Ubah kata sandi akun pelanggan atau teknisi (bagian dari UC-04).
@@ -23,7 +24,6 @@ class _UbahKataSandiPageState extends State<UbahKataSandiPage>
   final _baru = TextEditingController();
   final _ulang = TextEditingController();
   bool _memproses = false;
-  bool _sembunyi = true;
 
   @override
   void dispose() {
@@ -50,16 +50,6 @@ class _UbahKataSandiPageState extends State<UbahKataSandiPage>
     if (galat == null) Navigator.of(context).pop();
   }
 
-  InputDecoration _gaya(String label) => InputDecoration(
-    labelText: label,
-    border: const OutlineInputBorder(),
-    suffixIcon: IconButton(
-      tooltip: _sembunyi ? 'Tampilkan kata sandi' : 'Sembunyikan kata sandi',
-      icon: Icon(_sembunyi ? Icons.visibility_off : Icons.visibility),
-      onPressed: () => setState(() => _sembunyi = !_sembunyi),
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -82,35 +72,34 @@ class _UbahKataSandiPageState extends State<UbahKataSandiPage>
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            TextFormField(
+            AuthTextField(
+              hint: 'Kata sandi lama',
+              icon: Icons.lock_outline,
               controller: _lama,
-              obscureText: _sembunyi,
-              decoration: _gaya('Kata sandi lama'),
+              password: true,
+              textInputAction: TextInputAction.next,
               validator: (v) =>
                   (v == null || v.isEmpty) ? 'Kolom ini wajib diisi.' : null,
             ),
-            const SizedBox(height: 14),
-            TextFormField(
+            const SizedBox(height: 16),
+            AuthTextField(
+              hint: 'Kata sandi baru',
+              icon: Icons.lock_reset,
               controller: _baru,
-              obscureText: _sembunyi,
-              decoration: _gaya('Kata sandi baru'),
+              password: true,
+              textInputAction: TextInputAction.next,
+              helper: 'Minimal 8 karakter dan mengandung huruf serta angka.',
               validator: validasiKataSandi,
             ),
-            const SizedBox(height: 14),
-            TextFormField(
+            const SizedBox(height: 16),
+            AuthTextField(
+              hint: 'Ulangi kata sandi baru',
+              icon: Icons.lock_reset,
               controller: _ulang,
-              obscureText: _sembunyi,
-              decoration: _gaya('Ulangi kata sandi baru'),
+              password: true,
+              textInputAction: TextInputAction.done,
               validator: (v) =>
                   v != _baru.text ? 'Kata sandi tidak sama' : null,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Minimal 8 karakter dan mengandung huruf serta angka.',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 11,
-                color: AppColors.teksSamar,
-              ),
             ),
           ],
         ),

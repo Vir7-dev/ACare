@@ -8,7 +8,10 @@ import '../../services/teknisi_service.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/peta_lokasi.dart';
 import 'pengerjaan_servis_page.dart';
+import 'pesanan_teknisi_page.dart';
 import '../../widgets/indikator_tombol.dart';
+import '../../widgets/foto_server.dart';
+import '../../widgets/tombol_notifikasi.dart';
 
 /// Beranda teknisi: status ketersediaan, ringkasan hari ini, peta, dan
 /// kartu tawaran pesanan masuk (UC-19, UC-20).
@@ -36,24 +39,43 @@ class BerandaTeknisiPage extends StatelessWidget {
       backgroundColor: AppColors.latar,
       body: Stack(
         children: [
-          const Positioned.fill(child: PetaLokasi()),
+          // Posisi GPS teknisi (didapat saat online / kirim lokasi).
+          Positioned.fill(
+            child: ValueListenableBuilder(
+              valueListenable: _layanan.posisi,
+              builder: (context, posisi, _) =>
+                  PetaLokasi(posisiTeknisi: posisi),
+            ),
+          ),
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
               child: Column(
                 children: [
-                  ValueListenableBuilder<bool>(
-                    valueListenable: _layanan.online,
-                    builder: (context, online, _) => _KartuStatus(
-                      online: online,
-                      onUbah: (v) => _ubahOnline(context, v),
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ValueListenableBuilder<bool>(
+                          valueListenable: _layanan.online,
+                          builder: (context, online, _) => _KartuStatus(
+                            online: online,
+                            onUbah: (v) => _ubahOnline(context, v),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      const TombolNotifikasi(),
+                    ],
                   ),
                   const SizedBox(height: 10),
                   ValueListenableBuilder<DompetTeknisi?>(
                     valueListenable: _layanan.dompet,
                     builder: (context, _, _) =>
                         _KartuRingkasan(pendapatan: _layanan.pendapatanHariIni),
+                  ),
+                  ValueListenableBuilder<List<JadwalTeknisi>>(
+                    valueListenable: _layanan.jadwal,
+                    builder: (context, jadwal, _) => _BannerJadwal(jadwal),
                   ),
                   const Spacer(),
                   _BagianBawah(onBukaPekerjaan: () => _bukaPekerjaan(context)),
@@ -62,6 +84,61 @@ class BerandaTeknisiPage extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Pengingat jadwal: permintaan yang perlu dijawab atau jadwal yang sudah
+/// bisa dimulai. Ketuk untuk membuka tab Pesanan > Terjadwal.
+class _BannerJadwal extends StatelessWidget {
+  final List<JadwalTeknisi> jadwal;
+
+  const _BannerJadwal(this.jadwal);
+
+  @override
+  Widget build(BuildContext context) {
+    final baru = jadwal.where((j) => j.menungguJawaban).length;
+    final siap = jadwal.where((j) => j.bisaMulai).length;
+    if (baru == 0 && siap == 0) return const SizedBox.shrink();
+    final teks = [
+      if (baru > 0) '$baru permintaan jadwal baru',
+      if (siap > 0) '$siap jadwal siap dimulai',
+    ].join(' • ');
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Material(
+        color: AppColors.kuningMuda,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          key: const Key('banner-jadwal'),
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => const PesananTeknisiPage(tabAwal: 1),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                const Icon(Icons.event_note, color: AppColors.kuning),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    teks,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.kuning,
+                    ),
+                  ),
+                ),
+                const Icon(Icons.chevron_right, color: AppColors.kuning),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -556,6 +633,12 @@ class _KartuTawaranState extends State<KartuTawaran> {
                 ),
               ),
             ),
+          ],
+          if (t.fotoKondisi.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text('Foto kondisi AC dari pelanggan', style: kecil),
+            const SizedBox(height: 4),
+            FotoKondisiAc(idPesanan: t.id, idFoto: t.fotoKondisi),
           ],
           const SizedBox(height: 12),
           Row(

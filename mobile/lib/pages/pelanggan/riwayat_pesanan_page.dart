@@ -239,8 +239,10 @@ class _RiwayatPesananPageState extends State<RiwayatPesananPage> {
                             itemCount: hasil.length,
                             separatorBuilder: (_, _) =>
                                 const SizedBox(height: 12),
-                            itemBuilder: (_, i) =>
-                                PesananCard(pesanan: hasil[i]),
+                            itemBuilder: (_, i) => PesananCard(
+                              pesanan: hasil[i],
+                              onBerubah: _muat,
+                            ),
                           ),
                   ),
           ),

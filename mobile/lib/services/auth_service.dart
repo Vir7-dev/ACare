@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import '../models/akun.dart';
 import 'alamat_service.dart';
 import 'api_client.dart';
+import 'notifikasi_service.dart';
 import 'order_service.dart';
 import 'push_service.dart';
 import 'sesi_pengguna.dart';
@@ -74,6 +75,7 @@ class AuthService {
     try {
       await muatUlangAkun();
       unawaited(PushService.mulai());
+      _muatNotifikasi();
       return true;
     } on ApiException catch (e) {
       if (e.tanpaKoneksi || e.status >= 500) {
@@ -92,15 +94,15 @@ class AuthService {
     return _simpanAkun(Akun.dariJson(res['data'] as Map<String, dynamic>));
   }
 
-  /// Masuk dengan email atau nomor telepon.
+  /// Masuk dengan email dan kata sandi.
   static Future<HasilMasuk> login(
-    String identitas,
+    String email,
     String password,
     UserRole role,
   ) async {
     try {
       final res = await ApiClient.post('/masuk', {
-        'identitas': identitas.trim(),
+        'email': email.trim().toLowerCase(),
         'kata_sandi': password,
         'peran': role.nilai,
         'nama_perangkat': 'aplikasi-mobile',
@@ -109,6 +111,7 @@ class AuthService {
       await _simpanAkun(Akun.dariJson(res['pengguna'] as Map<String, dynamic>));
       // Daftarkan perangkat untuk notifikasi tanpa menahan halaman.
       unawaited(PushService.mulai());
+      _muatNotifikasi();
       return const HasilMasuk(HasilLogin.berhasil);
     } on ApiException catch (e) {
       return switch (e.kode) {
@@ -187,6 +190,7 @@ class AuthService {
     String? namaBank,
     String? noRekening,
     String? atasNama,
+    String? kataSandi,
   }) async {
     final res = await ApiClient.put('/saya', {
       'nama': ?nama?.trim(),
@@ -198,6 +202,8 @@ class AuthService {
       'nama_bank': ?namaBank?.trim(),
       'no_rekening': ?noRekening?.trim(),
       'atas_nama': ?atasNama?.trim(),
+      // Wajib bila rekening pencairan diganti.
+      'kata_sandi': ?kataSandi,
     });
     return _simpanAkun(Akun.dariJson(res['data'] as Map<String, dynamic>));
   }
@@ -265,6 +271,11 @@ class AuthService {
     await _bersihkan();
   }
 
+  /// Kotak notifikasi (lencana lonceng) dimuat tanpa menahan halaman.
+  static void _muatNotifikasi() {
+    NotifikasiService.instance.muat().catchError((Object _) {});
+  }
+
   /// Hapus sesi di perangkat (dipakai juga saat sesi berakhir).
   static Future<void> bersihkanSesi() => _bersihkan();
 
@@ -297,6 +308,7 @@ class AuthService {
     AlamatService.instance.reset();
     OrderService.instance.reset();
     TeknisiService.instance.reset();
+    NotifikasiService.instance.reset();
     await PushService.lupakan();
     await ApiClient.hapusToken();
     await ApiClient.penyimpanan.hapus(_kAkun);

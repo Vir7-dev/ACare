@@ -69,14 +69,12 @@ class _MasukPageState extends State<MasukPage> with PantauForm<MasukPage> {
   String? _wajib(String? v, String label) =>
       (v == null || v.trim().isEmpty) ? '$label wajib diisi' : null;
 
-  /// Login memakai email atau nomor telepon yang terdaftar.
-  String? _validasiIdentitas(String? v) {
+  /// Login memakai email yang terdaftar.
+  String? _validasiEmail(String? v) {
     final teks = v?.trim() ?? '';
-    if (teks.isEmpty) return 'Email atau nomor telepon wajib diisi';
-    final email = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(teks);
-    final telepon = RegExp(r'^\+?[0-9]{9,15}$').hasMatch(teks);
-    if (!email && !telepon) {
-      return 'Masukkan email atau nomor telepon yang valid';
+    if (teks.isEmpty) return 'Email wajib diisi';
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(teks)) {
+      return 'Masukkan email yang valid';
     }
     return null;
   }
@@ -207,12 +205,12 @@ class _MasukPageState extends State<MasukPage> with PantauForm<MasukPage> {
                             ),
                             const SizedBox(height: 28),
                             AuthTextField(
-                              hint: 'Email atau Nomor Telepon',
+                              hint: 'Email',
                               icon: Icons.person_outline,
                               controller: _email,
                               keyboardType: TextInputType.emailAddress,
                               textInputAction: TextInputAction.next,
-                              validator: _validasiIdentitas,
+                              validator: _validasiEmail,
                             ),
                             const SizedBox(height: 16),
                             AuthTextField(

@@ -88,7 +88,9 @@ void main() {
 
     final daftar = NotifikasiService.instance.daftar.value;
     expect(daftar.first.judul, 'Pesanan selesai');
-    expect(daftar.first.id, greaterThan(daftar[1].id));
+    // Belum tersimpan di server: id lokal (negatif), tidak dikirim ke API.
+    expect(daftar.first.lokal, isTrue);
+    expect(daftar.first.id, lessThan(0));
     expect(NotifikasiService.instance.belumDibaca, awal + 1);
   });
 }

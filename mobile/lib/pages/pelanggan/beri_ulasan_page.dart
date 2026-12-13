@@ -4,6 +4,9 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../models/pesanan.dart';
 import '../../theme/app_colors.dart';
 import 'pengaduan_page.dart';
+import '../../services/api_client.dart';
+import '../../services/order_service.dart';
+import '../../widgets/indikator_tombol.dart';
 
 class BeriUlasanPage extends StatefulWidget {
   final Pesanan pesanan;
@@ -35,6 +38,7 @@ class _BeriUlasanPageState extends State<BeriUlasanPage> {
   int _nilai = 5;
   final Set<String> _dipilih = {};
   final _ulasan = TextEditingController();
+  bool _mengirim = false;
 
   @override
   void dispose() {
@@ -42,12 +46,29 @@ class _BeriUlasanPageState extends State<BeriUlasanPage> {
     super.dispose();
   }
 
-  void _kirim() {
-    // TODO: kirim ulasan ke API Laravel
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Terima kasih, ulasanmu sudah terkirim')),
-    );
-    Navigator.of(context).pop(true);
+  Future<void> _kirim() async {
+    final id = widget.pesanan.id;
+    if (id == null || _mengirim) return;
+    setState(() => _mengirim = true);
+    try {
+      await OrderService.instance.kirimUlasan(
+        id,
+        rating: _nilai,
+        ulasan: _ulasan.text,
+        tag: _dipilih.toList(),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Terima kasih, ulasanmu sudah terkirim')),
+      );
+      Navigator.of(context).pop(true);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _mengirim = false);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(e.pesan)));
+    }
   }
 
   @override
@@ -443,10 +464,12 @@ class _BeriUlasanPageState extends State<BeriUlasanPage> {
                   width: double.infinity,
                   height: 48,
                   child: ElevatedButton.icon(
-                    onPressed: _kirim,
+                    onPressed: _mengirim ? null : _kirim,
                     iconAlignment: IconAlignment.end,
-                    icon: const Icon(Icons.send_outlined, size: 18),
-                    label: const Text('Kirim Ulasan'),
+                    icon: _mengirim
+                        ? const IndikatorTombol()
+                        : const Icon(Icons.send_outlined, size: 18),
+                    label: Text(_mengirim ? 'Mengirim...' : 'Kirim Ulasan'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.biru,
                       foregroundColor: Colors.white,

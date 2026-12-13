@@ -21,6 +21,8 @@ class PenggunaResource extends JsonResource
             'id' => $this->id_pengguna,
             'nama' => $this->nama,
             'email' => $this->email,
+            // Kolom yang tidak bisa diubah sendiri (ditampilkan dengan ikon gembok).
+            'terkunci' => $this->kolomTerkunci(),
             'no_telepon' => $this->no_telepon,
             'role' => $this->role,
             // URL mengikuti alamat yang dipakai aplikasi (misal 10.0.2.2 dari

@@ -18,15 +18,17 @@ class Teknisi {
     required this.testimoni,
     this.terverifikasi = true,
   });
-}
 
-// Data dummy, nanti diganti data dari API Laravel
-const teknisiDummy = Teknisi(
-  nama: 'Andi Saputra',
-  rating: '4.9',
-  jumlahUlasan: 67,
-  kendaraan: 'Honda Beat',
-  plat: 'BP 4892 QL',
-  telepon: '081234567890',
-  testimoni: 'Berpengalaman 5 tahun menangani AC rumah dan kantor. Selalu menjelaskan masalah sebelum mulai bekerja.',
-);
+  /// Cadangan bila data teknisi dari server belum ada (seharusnya tidak
+  /// terjadi setelah teknisi ditemukan). Tidak berisi data palsu.
+  static const belumAda = Teknisi(
+    nama: 'Teknisi',
+    rating: '-',
+    jumlahUlasan: 0,
+    kendaraan: '-',
+    plat: '-',
+    telepon: '',
+    testimoni: '',
+    terverifikasi: false,
+  );
+}

@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../services/api_client.dart';
+import '../services/chat_service.dart';
 import '../theme/app_colors.dart';
 
 /// Satu pesan di ruang chat.
@@ -14,28 +18,28 @@ class PesanChat {
 
 /// Ruang chat pelanggan <-> teknisi selama pesanan berjalan. Dipakai di
 /// sisi pelanggan (ChatTeknisiPage) dan sisi teknisi (ChatPelangganPage).
-// TODO(backend): ganti pesan contoh dengan chat realtime dari API.
+/// Pesan diambil dari server dan diperiksa berkala; setelah pesanan
+/// berakhir riwayat tetap bisa dibaca tapi tidak bisa membalas.
 class RuangChat extends StatefulWidget {
+  final int idPesanan;
+
   /// Nama lawan bicara.
   final String judul;
 
-  /// Keterangan di bawah nama, misal "Teknisi ACare • Online".
+  /// Keterangan di bawah nama, misal "Teknisi ACare".
   final String subjudul;
-
-  final List<PesanChat> pesanAwal;
-
-  /// Balasan otomatis (contoh) setelah pesan terkirim.
-  final String balasan;
 
   /// Saran pesan cepat di atas kolom tulis.
   final List<String> pesanCepat;
 
+  /// Selang pemeriksaan pesan baru.
+  static Duration selangPeriksa = const Duration(seconds: 3);
+
   const RuangChat({
     super.key,
+    required this.idPesanan,
     required this.judul,
     required this.subjudul,
-    required this.pesanAwal,
-    required this.balasan,
     this.pesanCepat = const [],
   });
 
@@ -47,34 +51,85 @@ class _RuangChatState extends State<RuangChat> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
 
-  late final List<PesanChat> _pesan = List.of(widget.pesanAwal);
+  final List<PesanServer> _pesan = [];
+  bool _memuat = true;
+  bool _mengirim = false;
+  bool _bisaKirim = true;
+  String? _galat;
+  Timer? _timer;
+  bool _sedangPeriksa = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _periksa();
+    _timer = Timer.periodic(RuangChat.selangPeriksa, (_) => _periksa());
+  }
 
   @override
   void dispose() {
+    _timer?.cancel();
     _input.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
-  /// Jam sekarang dengan format 24 jam, mis. "12.24".
-  String get _jamSekarang {
-    final sekarang = DateTime.now();
-    final jam = sekarang.hour.toString().padLeft(2, '0');
-    final menit = sekarang.minute.toString().padLeft(2, '0');
-    return '$jam.$menit';
+  /// Ambil pesan yang belum ada (setelah id terakhir).
+  Future<void> _periksa() async {
+    if (_sedangPeriksa) return;
+    _sedangPeriksa = true;
+    try {
+      final (baru, bisaKirim) = await ChatService.muat(
+        widget.idPesanan,
+        setelah: _pesan.isEmpty ? null : _pesan.last.id,
+      );
+      if (!mounted) return;
+      final ada = {for (final p in _pesan) p.id};
+      final tambah = baru.where((p) => !ada.contains(p.id)).toList();
+      setState(() {
+        _pesan.addAll(tambah);
+        _bisaKirim = bisaKirim;
+        _memuat = false;
+        _galat = null;
+      });
+      if (tambah.isNotEmpty) _gulirNanti();
+    } on ApiException catch (e) {
+      if (mounted && _memuat) {
+        setState(() {
+          _memuat = false;
+          _galat = e.pesan;
+        });
+      }
+    } finally {
+      _sedangPeriksa = false;
+    }
   }
 
-  void _kirim([String? teks]) {
+  Future<void> _kirim([String? teks]) async {
     final isi = (teks ?? _input.text).trim();
-    if (isi.isEmpty) return;
-    final jam = _jamSekarang;
-    setState(() {
-      _pesan.add(PesanChat(isi, dariSaya: true, jam: jam));
-      _pesan.add(PesanChat(widget.balasan, dariSaya: false, jam: jam));
-    });
-    _input.clear();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _gulirKeBawah());
+    if (isi.isEmpty || _mengirim || !_bisaKirim) return;
+    setState(() => _mengirim = true);
+    try {
+      final p = await ChatService.kirim(widget.idPesanan, isi);
+      if (!mounted) return;
+      setState(() {
+        if (!_pesan.any((x) => x.id == p.id)) _pesan.add(p);
+      });
+      if (teks == null) _input.clear();
+      _gulirNanti();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.kode == 'chat_ditutup') setState(() => _bisaKirim = false);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(e.pesan)));
+    } finally {
+      if (mounted) setState(() => _mengirim = false);
+    }
   }
+
+  void _gulirNanti() =>
+      WidgetsBinding.instance.addPostFrameCallback((_) => _gulirKeBawah());
 
   void _gulirKeBawah() {
     if (!_scroll.hasClients) return;
@@ -82,6 +137,46 @@ class _RuangChatState extends State<RuangChat> {
       _scroll.position.maxScrollExtent,
       duration: const Duration(milliseconds: 200),
       curve: Curves.easeOut,
+    );
+  }
+
+  static String _jam(DateTime w) =>
+      '${w.hour.toString().padLeft(2, '0')}.'
+      '${w.minute.toString().padLeft(2, '0')}';
+
+  Widget _isi() {
+    if (_memuat) {
+      return const Center(
+        child: CircularProgressIndicator(key: Key('memuat-chat')),
+      );
+    }
+    if (_pesan.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            _galat ??
+                (_bisaKirim
+                    ? 'Belum ada pesan. Sapa ${widget.judul} lebih dulu.'
+                    : 'Tidak ada pesan di pesanan ini.'),
+            textAlign: TextAlign.center,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 13,
+              color: AppColors.teksSamar,
+            ),
+          ),
+        ),
+      );
+    }
+    return ListView(
+      controller: _scroll,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      children: [
+        for (final p in _pesan)
+          _Gelembung(
+            pesan: PesanChat(p.isi, dariSaya: p.dariSaya, jam: _jam(p.waktu)),
+          ),
+      ],
     );
   }
 
@@ -130,55 +225,51 @@ class _RuangChatState extends State<RuangChat> {
       ),
       body: Column(
         children: [
-          Expanded(
-            child: ListView(
-              controller: _scroll,
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-              children: [
-                Center(
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 16),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppColors.garisLembut),
-                    ),
-                    child: Text(
-                      'Hari ini',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 11,
-                        color: AppColors.teksSamar,
-                      ),
-                    ),
+          Expanded(child: _isi()),
+          if (!_bisaKirim)
+            Container(
+              width: double.infinity,
+              color: Colors.white,
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              child: SafeArea(
+                top: false,
+                child: Text(
+                  'Chat ditutup karena pesanan sudah berakhir.',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12,
+                    color: AppColors.teksSamar,
                   ),
-                ),
-                for (final pesan in _pesan) _Gelembung(pesan: pesan),
-              ],
-            ),
-          ),
-          if (widget.pesanCepat.isNotEmpty)
-            SizedBox(
-              height: 48,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-                itemCount: widget.pesanCepat.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (_, i) => ActionChip(
-                  label: Text(
-                    widget.pesanCepat[i],
-                    style: GoogleFonts.plusJakartaSans(fontSize: 12),
-                  ),
-                  backgroundColor: Colors.white,
-                  onPressed: () => _kirim(widget.pesanCepat[i]),
                 ),
               ),
+            )
+          else ...[
+            if (widget.pesanCepat.isNotEmpty)
+              SizedBox(
+                height: 48,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+                  itemCount: widget.pesanCepat.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (_, i) => ActionChip(
+                    label: Text(
+                      widget.pesanCepat[i],
+                      style: GoogleFonts.plusJakartaSans(fontSize: 12),
+                    ),
+                    backgroundColor: Colors.white,
+                    onPressed: _mengirim
+                        ? null
+                        : () => _kirim(widget.pesanCepat[i]),
+                  ),
+                ),
+              ),
+            _KolomInput(
+              controller: _input,
+              onKirim: _kirim,
+              mengirim: _mengirim,
             ),
-          _KolomInput(controller: _input, onKirim: _kirim),
+          ],
         ],
       ),
     );
@@ -188,9 +279,14 @@ class _RuangChatState extends State<RuangChat> {
 /// Kolom tulis pesan + tombol kirim.
 class _KolomInput extends StatelessWidget {
   final TextEditingController controller;
-  final void Function([String? teks]) onKirim;
+  final Future<void> Function([String? teks]) onKirim;
+  final bool mengirim;
 
-  const _KolomInput({required this.controller, required this.onKirim});
+  const _KolomInput({
+    required this.controller,
+    required this.onKirim,
+    this.mengirim = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -212,7 +308,7 @@ class _KolomInput extends StatelessWidget {
                   minLines: 1,
                   maxLines: 4,
                   textInputAction: TextInputAction.send,
-                  onSubmitted: (teks) => onKirim(teks),
+                  onSubmitted: (_) => onKirim(),
                   style: GoogleFonts.plusJakartaSans(fontSize: 12.5),
                   decoration: InputDecoration(
                     hintText: 'Tulis pesan yang sopan dan jelas...',
@@ -238,7 +334,7 @@ class _KolomInput extends StatelessWidget {
                 width: 44,
                 height: 44,
                 child: ElevatedButton(
-                  onPressed: onKirim,
+                  onPressed: mengirim ? null : () => onKirim(),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.biru,
                     foregroundColor: Colors.white,
@@ -246,7 +342,15 @@ class _KolomInput extends StatelessWidget {
                     padding: EdgeInsets.zero,
                     shape: const CircleBorder(),
                   ),
-                  child: const Icon(Icons.send, size: 19),
+                  child: mengirim
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.send, size: 19),
                 ),
               ),
             ],

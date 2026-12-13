@@ -171,6 +171,11 @@ class IsianProfil extends StatelessWidget {
   /// Jumlah baris untuk isian panjang, misal "Tentang Saya".
   final int baris;
 
+  /// Data yang tidak bisa diubah sendiri: tetap terkunci saat mengedit
+  /// dan diberi ikon gembok beserta [alasanKunci].
+  final bool terkunci;
+  final String alasanKunci;
+
   const IsianProfil({
     super.key,
     required this.label,
@@ -181,6 +186,8 @@ class IsianProfil extends StatelessWidget {
     this.validator,
     this.onChanged,
     this.baris = 1,
+    this.terkunci = false,
+    this.alasanKunci = 'Data ini tidak bisa diubah',
   });
 
   @override
@@ -189,11 +196,12 @@ class IsianProfil extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       borderSide: BorderSide(color: warna),
     );
+    final aktif = bisaDiubah && !terkunci;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextFormField(
         controller: controller,
-        readOnly: !bisaDiubah,
+        readOnly: !aktif,
         keyboardType: baris > 1 ? TextInputType.multiline : keyboardType,
         inputFormatters: hanyaAngka(keyboardType),
         minLines: 1,
@@ -214,8 +222,25 @@ class IsianProfil extends StatelessWidget {
             color: AppColors.teksNonaktif,
           ),
           prefixIcon: Icon(ikon, size: 20, color: AppColors.teksSamar),
+          suffixIcon: terkunci
+              ? Tooltip(
+                  message: alasanKunci,
+                  child: const Icon(
+                    Icons.lock_outline,
+                    key: Key('ikon-terkunci'),
+                    size: 18,
+                    color: AppColors.teksSamar,
+                  ),
+                )
+              : null,
+          // Saat mengedit, jelaskan kenapa kolom ini tidak bisa diubah.
+          helperText: terkunci && bisaDiubah ? alasanKunci : null,
+          helperStyle: GoogleFonts.plusJakartaSans(
+            fontSize: 11,
+            color: AppColors.teksSamar,
+          ),
           filled: true,
-          fillColor: bisaDiubah ? Colors.white : AppColors.latar,
+          fillColor: aktif ? Colors.white : AppColors.latar,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 12,
             vertical: 14,

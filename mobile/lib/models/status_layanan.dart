@@ -3,18 +3,21 @@
 /// Urutan nilai mengikuti alur pesanan. [menungguPersetujuanBiaya] tidak
 /// punya langkah sendiri di garis waktu: ia digabung ke langkah
 /// [pengecekanAwal] (lihat [langkah]), sesuai pengelompokan status pelanggan.
+///
+/// Biaya perbaikan yang disetujui dibayar dulu ([menungguPembayaran]),
+/// baru teknisi memperbaiki.
 enum StatusLayanan {
   pengecekanAwal('Pengecekan Awal'),
   menungguPersetujuanBiaya('Menunggu Persetujuan Biaya'),
+  menungguPembayaran('Bayar Biaya Perbaikan'),
   melakukanPerbaikan('Melakukan Perbaikan'),
-  menungguPembayaran('Menunggu Pembayaran'),
   selesai('Selesai');
 
   /// Langkah yang tampil di garis waktu pelanggan.
   static const langkahTampil = [
     pengecekanAwal,
-    melakukanPerbaikan,
     menungguPembayaran,
+    melakukanPerbaikan,
     selesai,
   ];
 

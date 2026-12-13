@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../models/layanan.dart';
 import '../models/pesanan.dart';
@@ -8,8 +10,12 @@ import '../models/status_layanan.dart';
 import '../models/tagihan.dart';
 import '../models/tagihan_online.dart';
 import '../models/teknisi.dart';
+import '../models/unit_ac.dart';
 import 'api_client.dart';
 import 'layanan_service.dart';
+import 'refund_service.dart';
+
+export '../models/unit_ac.dart';
 
 /// Status ringkas pesanan pelanggan.
 enum StatusPesananPelanggan {
@@ -32,17 +38,6 @@ enum StatusPesananPelanggan {
   };
 }
 
-/// Jenis AC yang bisa dipilih pelanggan.
-enum JenisAc {
-  split('Split'),
-  cassette('Cassette'),
-  standing('Standing'),
-  window('Window');
-
-  final String label;
-  const JenisAc(this.label);
-}
-
 /// Pilihan jenis pekerjaan untuk layanan Bongkar Pasang.
 enum JenisBongkarPasang {
   pasangBaru('Pasang Baru'),
@@ -60,6 +55,16 @@ class PesananPelanggan {
   final int? id;
   final String? kode;
 
+  /// `sekarang` atau `terjadwal` (jadwal ulang ke teknisi yang sama).
+  final String jenis;
+
+  /// Batas teknisi menjawab / pelanggan membayar (pesanan terjadwal).
+  final DateTime? batasKonfirmasi;
+  final DateTime? batasBayar;
+
+  /// Status tagihan biaya awal di server, misal `menunggu` / `berhasil`.
+  final String? statusPembayaranAwal;
+
   /// Id alamat tersimpan (tabel `lokasi`) yang dipakai pesanan.
   final int? idLokasi;
 
@@ -70,6 +75,10 @@ class PesananPelanggan {
   final String? statusServer;
 
   final Layanan layanan;
+
+  /// Daftar unit AC (tiap unit boleh berbeda). Kosong = semua unit sama
+  /// dengan [jenisAc]/[pk]/[merek] sebanyak [jumlahUnit] (data lama).
+  final List<UnitAc> unit;
   final int jumlahUnit;
   final JenisAc jenisAc;
   final double pk;
@@ -91,6 +100,24 @@ class PesananPelanggan {
   final String? kendaraan;
   final String? teleponTeknisi;
   final String? deskripsiTeknisi;
+
+  /// Foto kondisi AC dari form (draf), diunggah setelah pesanan dibuat.
+  final XFile? fotoKondisi;
+
+  /// Id foto kondisi AC yang sudah tersimpan di server.
+  final List<int> idFotoKondisi;
+
+  /// Posisi teknisi terakhir (hanya dikirim server saat menuju lokasi/tiba).
+  final LatLng? lokasiTeknisi;
+
+  /// Titik alamat pelanggan untuk pesanan ini.
+  final LatLng? lokasiPelanggan;
+
+  /// Rute jalan teknisi -> pelanggan dari server (OSRM); kosong bila
+  /// tidak tersedia (peta memakai garis lurus).
+  final List<LatLng> ruteTeknisi;
+  final int? jarakRuteMeter;
+  final int? durasiRuteDetik;
   final String? rating;
   final int? jumlahUlasan;
   final Duration? estimasiTiba;
@@ -102,10 +129,14 @@ class PesananPelanggan {
   final String? statusBiaya;
   final String catatanBiaya;
 
-  /// Tagihan pelunasan biaya perbaikan (bila ada).
+  /// Tagihan biaya perbaikan yang disetujui (bila ada). Dibayar sebelum
+  /// teknisi memperbaiki.
   final int? idPembayaranPelunasan;
   final String? statusPelunasan;
   final int jumlahPelunasan;
+
+  /// Batas bayar biaya perbaikan (saat `menunggu_pembayaran`).
+  final DateTime? batasBayarBiaya;
 
   /// Waktu tiap tahap dari server: `pengecekan`, `dikerjakan`,
   /// `menunggu_pembayaran`, `selesai`, dst.
@@ -114,10 +145,15 @@ class PesananPelanggan {
   const PesananPelanggan({
     this.id,
     this.kode,
+    this.jenis = 'sekarang',
+    this.batasKonfirmasi,
+    this.batasBayar,
+    this.statusPembayaranAwal,
     this.idLokasi,
     this.idPembayaranAwal,
     this.statusServer,
     required this.layanan,
+    this.unit = const [],
     required this.jumlahUnit,
     required this.jenisAc,
     required this.pk,
@@ -135,6 +171,13 @@ class PesananPelanggan {
     this.kendaraan,
     this.teleponTeknisi,
     this.deskripsiTeknisi,
+    this.fotoKondisi,
+    this.idFotoKondisi = const [],
+    this.lokasiTeknisi,
+    this.lokasiPelanggan,
+    this.ruteTeknisi = const [],
+    this.jarakRuteMeter,
+    this.durasiRuteDetik,
     this.rating,
     this.jumlahUlasan,
     this.estimasiTiba,
@@ -144,6 +187,7 @@ class PesananPelanggan {
     this.idPembayaranPelunasan,
     this.statusPelunasan,
     this.jumlahPelunasan = 0,
+    this.batasBayarBiaya,
     this.waktu = const {},
   });
 
@@ -166,18 +210,22 @@ class PesananPelanggan {
     final waktuJson = j['waktu'] as Map<String, dynamic>? ?? const {};
     final alamat = j['alamat'] as Map<String, dynamic>?;
     final teknisi = j['teknisi'] as Map<String, dynamic>?;
+    final rute = (teknisi?['lokasi'] as Map?)?['rute'] as Map?;
     final detail = j['detail_layanan'];
     return PesananPelanggan(
       id: j['id'] as int?,
       kode: j['kode'] as String?,
+      jenis: j['jenis'] as String? ?? 'sekarang',
+      batasKonfirmasi: _waktu((j['jadwal'] as Map?)?['batas_konfirmasi']),
+      batasBayar: _waktu((j['jadwal'] as Map?)?['batas_bayar']),
+      statusPembayaranAwal: awal?['status'] as String?,
       idLokasi: alamat?['id'] as int?,
       idPembayaranAwal: awal?['id'] as int?,
       statusServer: j['status'] as String?,
       layanan: layanan,
+      unit: UnitAc.daftarDariJson(j['unit']),
       jumlahUnit: (j['jumlah_unit'] as num?)?.toInt() ?? 1,
-      jenisAc:
-          JenisAc.values.where((e) => e.name == j['jenis_ac']).firstOrNull ??
-          JenisAc.split,
+      jenisAc: JenisAc.dariNama(j['jenis_ac']),
       pk: (j['pk'] as num?)?.toDouble() ?? 1,
       merek: j['merek'] as String?,
       alamat: alamat?['alamat_lengkap'] as String? ?? '',
@@ -197,6 +245,21 @@ class PesananPelanggan {
       kendaraan: teknisi?['jenis_kendaraan'] as String?,
       teleponTeknisi: teknisi?['no_telepon'] as String?,
       deskripsiTeknisi: teknisi?['deskripsi'] as String?,
+      rating: (teknisi?['rating'] as num?)?.toStringAsFixed(1),
+      jumlahUlasan: (teknisi?['jumlah_ulasan'] as num?)?.toInt(),
+      idFotoKondisi: [
+        for (final f in (j['foto_kondisi'] as List? ?? const []))
+          if (f is Map && f['id'] is int) f['id'] as int,
+      ],
+      lokasiTeknisi: _titik(teknisi?['lokasi']),
+      lokasiPelanggan: _titik(alamat),
+      ruteTeknisi: [
+        for (final t in (rute?['titik'] as List? ?? const []))
+          if (t is List && t.length == 2)
+            LatLng((t[0] as num).toDouble(), (t[1] as num).toDouble()),
+      ],
+      jarakRuteMeter: (rute?['jarak_meter'] as num?)?.toInt(),
+      durasiRuteDetik: (rute?['durasi_detik'] as num?)?.toInt(),
       biayaPerbaikan: [
         for (final r in rincian)
           if (r['jenis'] != 'layanan')
@@ -210,12 +273,61 @@ class PesananPelanggan {
       idPembayaranPelunasan: pelunasan?['id'] as int?,
       statusPelunasan: pelunasan?['status'] as String?,
       jumlahPelunasan: (pelunasan?['jumlah'] as num?)?.toInt() ?? 0,
+      batasBayarBiaya: _waktu(biaya['batas_bayar']),
       waktu: {
         for (final e in waktuJson.entries)
           if (e.value is String && DateTime.tryParse(e.value as String) != null)
             e.key: DateTime.parse(e.value as String).toLocal(),
       },
     );
+  }
+
+  static DateTime? _waktu(Object? s) =>
+      s is String ? DateTime.tryParse(s)?.toLocal() : null;
+
+  bool get terjadwal => jenis == 'terjadwal';
+
+  /// Jadwal yang belum dimulai teknisi (menunggu konfirmasi / terjadwal).
+  bool get belumDimulai =>
+      statusServer == 'menunggu_konfirmasi' || statusServer == 'terjadwal';
+
+  /// Data ringkas untuk form jadwal ulang dari pesanan selesai ini.
+  Pesanan get sebagaiRiwayat => Pesanan(
+    id: id,
+    kode: '#${kode ?? ''}',
+    tanggal: waktu['selesai'] ?? jadwal,
+    namaLayanan: layanan.nama,
+    detailUnit: ringkasanUnit,
+    namaTeknisi: namaTeknisi ?? '-',
+    totalBiaya: biayaAwal + (biayaPerbaikanLunas ? jumlahPelunasan : 0),
+    status: StatusPesanan.selesai,
+    idLokasi: idLokasi,
+    jenisAc: jenisAc.name,
+    pk: pk,
+    merek: merek,
+    jumlahUnit: jumlahUnit,
+    unit: daftarUnit,
+  );
+
+  /// Pesanan terjadwal yang sudah diterima teknisi tapi belum dibayar.
+  bool get awalLunas => statusPembayaranAwal == 'berhasil';
+
+  bool get perluBayarJadwal =>
+      statusServer == 'terjadwal' && !awalLunas && idPembayaranAwal != null;
+
+  /// Label status jadwal untuk pelanggan.
+  String get labelJadwal => switch (statusServer) {
+    'menunggu_konfirmasi' => 'Menunggu konfirmasi teknisi',
+    'terjadwal' when !awalLunas => 'Menunggu pembayaran',
+    'terjadwal' => 'Terjadwal',
+    _ => status.label,
+  };
+
+  static LatLng? _titik(Object? j) {
+    if (j is! Map) return null;
+    final lat = (j['latitude'] as num?)?.toDouble();
+    final lng = (j['longitude'] as num?)?.toDouble();
+    return lat == null || lng == null ? null : LatLng(lat, lng);
   }
 
   /// Tagihan untuk halaman detail & pelunasan.
@@ -226,6 +338,9 @@ class PesananPelanggan {
   );
 
   bool get biayaDitolak => statusBiaya == 'ditolak';
+
+  /// Biaya perbaikan yang disetujui sudah dibayar.
+  bool get biayaPerbaikanLunas => statusPelunasan == 'berhasil';
 
   /// Tahap pada garis waktu detail pesanan.
   StatusLayanan get statusLayanan => switch (statusServer) {
@@ -251,9 +366,19 @@ class PesananPelanggan {
       status != StatusPesananPelanggan.selesai &&
       status != StatusPesananPelanggan.dibatalkan;
 
-  String get ringkasanUnit =>
-      '$jumlahUnit Unit AC ${jenisAc.label} ${_pkLabel(pk)} PK'
-      '${merek == null || merek!.trim().isEmpty ? '' : ' • $merek'}';
+  /// Daftar unit AC lengkap (data lama dibentuk dari kolom tunggal).
+  List<UnitAc> get daftarUnit => unit.isNotEmpty
+      ? unit
+      : List.filled(
+          jumlahUnit,
+          UnitAc(
+            jenis: jenisAc,
+            pk: pk,
+            merek: merek == null || merek!.trim().isEmpty ? null : merek,
+          ),
+        );
+
+  String get ringkasanUnit => ringkasUnitAc(daftarUnit);
 
   String get alamatLengkap =>
       detailAlamat.trim().isEmpty ? alamat : '$detailAlamat, $alamat';
@@ -263,7 +388,7 @@ class PesananPelanggan {
     if (!teknisiSudahDitemukan) return null;
     return Teknisi(
       nama: namaTeknisi!,
-      // TODO(ulasan): rating dari tabel rating_ulasan.
+      // Rata-rata ulasan dari server; '-' bila belum ada ulasan.
       rating: rating ?? '-',
       jumlahUlasan: jumlahUlasan ?? 0,
       kendaraan: kendaraan ?? '-',
@@ -291,6 +416,7 @@ class PesananPelanggan {
       idPembayaranAwal: idPembayaranAwal,
       statusServer: statusServer,
       layanan: layanan,
+      unit: unit,
       jumlahUnit: jumlahUnit,
       jenisAc: jenisAc,
       pk: pk,
@@ -317,14 +443,18 @@ class PesananPelanggan {
       idPembayaranPelunasan: idPembayaranPelunasan,
       statusPelunasan: statusPelunasan,
       jumlahPelunasan: jumlahPelunasan,
+      batasBayarBiaya: batasBayarBiaya,
       waktu: waktu,
+      fotoKondisi: fotoKondisi,
+      idFotoKondisi: idFotoKondisi,
+      lokasiTeknisi: lokasiTeknisi,
+      lokasiPelanggan: lokasiPelanggan,
+      ruteTeknisi: ruteTeknisi,
+      jarakRuteMeter: jarakRuteMeter,
+      durasiRuteDetik: durasiRuteDetik,
     );
   }
 }
-
-/// Label PK yang rapi: `0.5`, `1`, `1.5`, `2`.
-String _pkLabel(double pk) =>
-    pk == pk.roundToDouble() ? pk.toStringAsFixed(0) : pk.toString();
 
 /// Pesanan pelanggan lewat API `/api/pesanan`.
 ///
@@ -340,8 +470,8 @@ class OrderService {
   /// mengajukan biaya perbaikan sesuai masalah yang ditemukan.
   static const Set<String> layananBerbiayaTambahan = {'Service AC', 'Cek AC'};
 
-  /// Selang pemeriksaan status saat menunggu teknisi.
-  // TODO(fcm): ganti dengan notifikasi; pemeriksaan berkala jadi cadangan.
+  /// Selang pemeriksaan status pesanan. Notifikasi FCM memberi tahu
+  /// perubahan lebih cepat; pemeriksaan berkala ini cadangannya.
   static Duration selangPeriksa = const Duration(seconds: 3);
 
   /// Pesanan yang sedang berjalan. `null` berarti pelanggan belum punya
@@ -384,6 +514,7 @@ class OrderService {
       servisTerakhir.value = s.isEmpty
           ? null
           : PesananPelanggan.dariJson(s.first as Map<String, dynamic>);
+      await muatJadwal();
     } on ApiException {
       // Tetap tampilkan data terakhir.
     }
@@ -393,11 +524,90 @@ class OrderService {
   /// [ApiException] bila gagal.
   Future<List<Pesanan>> muatRiwayat() async {
     final res = await ApiClient.get('/pesanan');
-    return [
+    final hasil = <Pesanan>[];
+    for (final j in (res['data'] as List? ?? const [])) {
+      if (!['selesai', 'dibatalkan'].contains((j as Map)['status'])) continue;
+      final p = Pesanan.dariJson(j as Map<String, dynamic>);
+      RefundService.instance.simpanDariServer(p.kode, j['refund']);
+      hasil.add(p);
+    }
+    return hasil;
+  }
+
+  /// Ajukan jadwal servis ke teknisi dari pesanan [asal] yang sudah selesai.
+  /// Melempar [ApiException] bila ditolak (bentrok, di luar jam, dll).
+  Future<PesananPelanggan> ajukanJadwal({
+    required int idPesananAsal,
+    required Layanan layanan,
+    required List<UnitAc> unit,
+    required int idLokasi,
+    String detailAlamat = '',
+    required DateTime waktu,
+    String? catatan,
+    Map<String, Object> detailLayanan = const {},
+  }) async {
+    var idLayanan = layanan.id;
+    if (idLayanan == null) {
+      await LayananService.instance.muat();
+      idLayanan = daftarLayanan
+          .where((l) => l.nama == layanan.nama)
+          .firstOrNull
+          ?.id;
+    }
+    final res = await ApiClient.post('/pesanan', {
+      'id_pesanan_asal': idPesananAsal,
+      'id_layanan': idLayanan,
+      'unit': [for (final u in unit) u.keJson()],
+      'id_lokasi': idLokasi,
+      if (detailAlamat.trim().isNotEmpty) 'detail_lokasi': detailAlamat.trim(),
+      'jadwal_service': waktu.toUtc().toIso8601String(),
+      if (catatan != null && catatan.trim().isNotEmpty)
+        'catatan': catatan.trim(),
+      if (detailLayanan.isNotEmpty) 'detail_layanan': detailLayanan,
+    });
+    final p = PesananPelanggan.dariJson(res['data'] as Map<String, dynamic>);
+    jadwal.value = [...jadwal.value, p];
+    return p;
+  }
+
+  /// Jadwal servis yang belum dimulai (menunggu konfirmasi / terjadwal).
+  final ValueNotifier<List<PesananPelanggan>> jadwal = ValueNotifier(const []);
+
+  /// Muat jadwal mendatang. Melempar [ApiException] bila gagal.
+  Future<List<PesananPelanggan>> muatJadwal() async {
+    final res = await ApiClient.get('/pesanan?status=terjadwal');
+    final daftar = [
       for (final j in (res['data'] as List? ?? const []))
-        if (['selesai', 'dibatalkan'].contains((j as Map)['status']))
-          Pesanan.dariJson(j as Map<String, dynamic>),
+        PesananPelanggan.dariJson(j as Map<String, dynamic>),
     ];
+    jadwal.value = daftar;
+    return daftar;
+  }
+
+  /// Batalkan pesanan [id] (misal jadwal). Mengembalikan galat atau `null`.
+  Future<String?> batalkanPesanan(int id) async {
+    try {
+      await ApiClient.post('/pesanan/$id/batal');
+    } on ApiException catch (e) {
+      return e.pesan;
+    }
+    jadwal.value = jadwal.value.where((p) => p.id != id).toList();
+    return null;
+  }
+
+  /// Kirim rating & ulasan untuk pesanan selesai. Melempar [ApiException]
+  /// bila ditolak (misal sudah pernah diulas).
+  Future<void> kirimUlasan(
+    int idPesanan, {
+    required int rating,
+    String ulasan = '',
+    List<String> tag = const [],
+  }) async {
+    await ApiClient.post('/pesanan/$idPesanan/ulasan', {
+      'rating': rating,
+      if (ulasan.trim().isNotEmpty) 'ulasan': ulasan.trim(),
+      'tag': tag,
+    });
   }
 
   /// Ambil pesanan terbaru dari server dan perbarui [pesananAktif].
@@ -428,17 +638,28 @@ class OrderService {
     }
     final res = await ApiClient.post('/pesanan', {
       'id_layanan': idLayanan,
-      'jumlah_unit': draf.jumlahUnit,
-      'jenis_ac': draf.jenisAc.name,
-      'pk': draf.pk,
-      'merek': ?draf.merek,
+      'unit': [for (final u in draf.daftarUnit) u.keJson()],
       'id_lokasi': draf.idLokasi,
       'detail_lokasi': draf.detailAlamat,
       'jadwal_service': draf.jadwal.toUtc().toIso8601String(),
       'catatan': ?draf.catatan,
       'detail_layanan': draf.detailLayanan,
     });
-    return PesananPelanggan.dariJson(res['data'] as Map<String, dynamic>);
+    var dibuat = PesananPelanggan.dariJson(res['data'] as Map<String, dynamic>);
+    final foto = draf.fotoKondisi;
+    if (foto != null && dibuat.id != null) {
+      // Foto bersifat tambahan: gagal unggah tidak membatalkan pesanan.
+      try {
+        final r = await ApiClient.multipart(
+          '/pesanan/${dibuat.id}/foto-kondisi',
+          berkas: {'foto': foto},
+        );
+        dibuat = PesananPelanggan.dariJson(r['data'] as Map<String, dynamic>);
+      } on ApiException catch (e) {
+        debugPrint('Foto kondisi AC gagal diunggah: ${e.pesan}');
+      }
+    }
+    return dibuat;
   }
 
   /// Buat tagihan Xendit untuk pembayaran [idPembayaran] dengan metode
@@ -548,6 +769,8 @@ class OrderService {
 
   /// Pelanggan menyetujui atau menolak rincian biaya perbaikan. Melempar
   /// [ApiException] bila ditolak server (misal waktu persetujuan habis).
+  /// Saat menunggu pembayaran biaya perbaikan, `setuju: false` membatalkan
+  /// tagihannya (pekerjaan lanjut dengan biaya awal saja).
   Future<PesananPelanggan> tanggapiBiaya(
     PesananPelanggan p, {
     required bool setuju,
@@ -571,6 +794,17 @@ class OrderService {
   }
 
   void _simpanAktif(PesananPelanggan p) {
+    // Jadwal yang belum dimulai bukan pesanan berjalan.
+    if (p.belumDimulai) {
+      jadwal.value = [
+        for (final j in jadwal.value) j.id == p.id ? p : j,
+        if (!jadwal.value.any((j) => j.id == p.id)) p,
+      ];
+      return;
+    }
+    if (jadwal.value.any((j) => j.id == p.id)) {
+      jadwal.value = jadwal.value.where((j) => j.id != p.id).toList();
+    }
     if (p.status == StatusPesananPelanggan.selesai) {
       servisTerakhir.value = p;
       pesananAktif.value = null;
@@ -585,6 +819,7 @@ class OrderService {
   void reset() {
     _hentikanJeda();
     pesananAktif.value = null;
+    jadwal.value = const [];
     servisTerakhir.value = null;
   }
 }

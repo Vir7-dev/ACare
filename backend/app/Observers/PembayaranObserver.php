@@ -6,8 +6,8 @@ use App\Models\Pembayaran;
 use App\Services\Pemberitahu;
 
 /**
- * Pelanggan diberi tahu saat biaya awal diterima. Pelunasan tidak perlu:
- * pesanan langsung selesai dan PesananObserver yang memberi tahu.
+ * Pelanggan diberi tahu saat biaya awal diterima. Biaya perbaikan tidak
+ * di sini: PesananObserver memberi tahu saat pesanan lanjut dikerjakan.
  */
 class PembayaranObserver
 {

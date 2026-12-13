@@ -2,11 +2,16 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../../models/pesanan.dart';
 import '../../services/perangkat.dart';
 import '../../theme/app_colors.dart';
+import '../../services/api_client.dart';
+import '../../services/auth_service.dart';
+import '../../services/order_service.dart';
+import '../../widgets/indikator_tombol.dart';
 
 class PengaduanPage extends StatefulWidget {
   final Pesanan? pesanan;
@@ -37,7 +42,10 @@ class _PengaduanPageState extends State<PengaduanPage> {
   List<String> get _daftarJenis => _layananTeknisi ? _jenis : _jenisSistem;
 
   bool _layananTeknisi = true;
-  late Pesanan _pesanan = widget.pesanan ?? dummyPesanan.first;
+
+  /// Pesanan yang dilaporkan (opsional).
+  late Pesanan? _pesanan = widget.pesanan;
+  bool _mengirim = false;
   String? _jenisDipilih;
   final _kronologi = TextEditingController();
   static const _maksBukti = 3;
@@ -51,13 +59,25 @@ class _PengaduanPageState extends State<PengaduanPage> {
   }
 
   void _ubahPesanan() async {
+    // Riwayat pesanan pelanggan dari server (teknisi: tanpa daftar).
+    List<Pesanan> daftar = const [];
+    if (AuthService.akun.value?.role == UserRole.pelanggan.nilai) {
+      try {
+        daftar = await OrderService.instance.muatRiwayat();
+      } on ApiException {
+        daftar = const [];
+      }
+    }
+    if (!mounted) return;
     final dipilih = await showModalBottomSheet<Pesanan>(
       context: context,
       showDragHandle: true,
       builder: (_) => ListView(
         shrinkWrap: true,
         children: [
-          for (final p in dummyPesanan)
+          if (daftar.isEmpty)
+            const ListTile(title: Text('Belum ada riwayat pesanan')),
+          for (final p in daftar)
             ListTile(
               title: Text('${p.kode} • ${p.namaLayanan}'),
               subtitle: Text('Teknisi: ${p.namaTeknisi}'),
@@ -93,20 +113,37 @@ class _PengaduanPageState extends State<PengaduanPage> {
     }
   }
 
-  void _kirim() {
-    if (_jenisDipilih == null || _kronologi.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Pilih jenis masalah dan isi kronologi kendala'),
-        ),
-      );
+  Future<void> _kirim() async {
+    if (_jenisDipilih == null || _kronologi.text.trim().isEmpty || _mengirim) {
       return;
     }
-    // TODO: kirim laporan ke API Laravel
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Laporan terkirim, kami respon < 24 jam')),
-    );
-    Navigator.of(context).pop(true);
+    setState(() => _mengirim = true);
+    try {
+      await ApiClient.multipart(
+        '/pengaduan',
+        kolom: {
+          'jenis_pengaduan': _jenisDipilih!,
+          'deskripsi': _kronologi.text.trim(),
+          if (_layananTeknisi && _pesanan?.id != null)
+            'id_pesanan': '${_pesanan!.id}',
+        },
+        berkas: {
+          for (var i = 0; i < _bukti.length; i++)
+            'bukti[$i]': XFile.fromData(_bukti[i].data, name: _bukti[i].nama),
+        },
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Laporan terkirim, kami respon < 24 jam')),
+      );
+      Navigator.of(context).pop(true);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _mengirim = false);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(e.pesan)));
+    }
   }
 
   @override
@@ -224,7 +261,17 @@ class _PengaduanPageState extends State<PengaduanPage> {
               ],
             ),
             const SizedBox(height: 8),
-            _KartuPesananTerkait(pesanan: _pesanan),
+            if (_pesanan != null)
+              _KartuPesananTerkait(pesanan: _pesanan!)
+            else
+              Text(
+                'Belum memilih pesanan (opsional). Ketuk "Ubah Pesanan" '
+                'untuk memilih.',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 11,
+                  color: AppColors.teksSamar,
+                ),
+              ),
             const SizedBox(height: 18),
           ],
 
@@ -403,12 +450,17 @@ class _PengaduanPageState extends State<PengaduanPage> {
                     // Aktif setelah jenis masalah dipilih dan kronologi diisi.
                     onPressed:
                         _jenisDipilih != null &&
-                            _kronologi.text.trim().isNotEmpty
+                            _kronologi.text.trim().isNotEmpty &&
+                            !_mengirim
                         ? _kirim
                         : null,
                     iconAlignment: IconAlignment.end,
-                    icon: const Icon(Icons.send_outlined, size: 18),
-                    label: const Text('Kirim Laporan Pengaduan'),
+                    icon: _mengirim
+                        ? const IndikatorTombol()
+                        : const Icon(Icons.send_outlined, size: 18),
+                    label: Text(
+                      _mengirim ? 'Mengirim...' : 'Kirim Laporan Pengaduan',
+                    ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.biru,
                       foregroundColor: Colors.white,

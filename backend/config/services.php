@@ -38,6 +38,13 @@ return [
 
     // Notifikasi push (FCM HTTP v1). File service account di luar git,
     // path relatif terhadap folder backend.
+    // Rute jalan teknisi -> pelanggan (OSRM). Bawaan server demo publik,
+    // tanpa kunci API; RUTE_AKTIF=false untuk mematikan (garis lurus).
+    'rute' => [
+        'aktif' => env('RUTE_AKTIF', true),
+        'osrm_url' => env('RUTE_OSRM_URL', 'https://router.project-osrm.org'),
+    ],
+
     'firebase' => [
         'credentials' => env('FIREBASE_CREDENTIALS'),
         'project_id' => env('FIREBASE_PROJECT_ID'),
