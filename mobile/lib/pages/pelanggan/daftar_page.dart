@@ -96,19 +96,29 @@ class _DaftarPageState extends State<DaftarPage> with PantauForm<DaftarPage> {
     Navigator.of(context).pop();
   }
 
-  Widget _tautan(String teks, VoidCallback onTap) => TextButton(
-    onPressed: onTap,
-    style: TextButton.styleFrom(
-      foregroundColor: AppColors.biruTua,
-      minimumSize: const Size(0, 40),
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      textStyle: GoogleFonts.plusJakartaSans(
-        fontSize: 12,
-        fontWeight: FontWeight.w700,
-        decoration: TextDecoration.underline,
+  // Tautan sebaris di dalam kalimat. WidgetSpan dipakai (bukan
+  // TapGestureRecognizer) agar tidak perlu dispose dan tetap punya efek ketuk.
+  InlineSpan _tautan(String teks, VoidCallback onTap) => WidgetSpan(
+    alignment: PlaceholderAlignment.baseline,
+    baseline: TextBaseline.alphabetic,
+    child: Semantics(
+      link: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(4),
+        child: Text(
+          teks,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 12,
+            height: 1.6,
+            fontWeight: FontWeight.w700,
+            color: AppColors.biruTua,
+            decoration: TextDecoration.underline,
+            decorationColor: AppColors.biruTua,
+          ),
+        ),
       ),
     ),
-    child: Text(teks),
   );
 
   @override
@@ -235,20 +245,21 @@ class _DaftarPageState extends State<DaftarPage> with PantauForm<DaftarPage> {
                           const SizedBox(height: 16),
                           // Tautan dokumen bisa diketuk (dulu hanya teks
                           // berwarna tanpa aksi).
-                          Column(
-                            children: [
-                              Text(
-                                'Dengan mendaftar, Anda menyetujui',
-                                textAlign: TextAlign.center,
+                          // Satu paragraf rata tengah supaya tautan mengalir
+                          // bersama kalimatnya, bukan tombol yang terpisah.
+                          SizedBox(
+                            width: double.infinity,
+                            child: Text.rich(
+                              TextSpan(
                                 style: GoogleFonts.plusJakartaSans(
                                   fontSize: 12,
+                                  height: 1.6,
                                   color: AppColors.teksSamar,
                                 ),
-                              ),
-                              Wrap(
-                                alignment: WrapAlignment.center,
-                                crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
+                                  const TextSpan(
+                                    text: 'Dengan mendaftar, Anda menyetujui ',
+                                  ),
                                   _tautan(
                                     'Syarat dan Ketentuan',
                                     () => tampilkanDokumen(
@@ -257,13 +268,7 @@ class _DaftarPageState extends State<DaftarPage> with PantauForm<DaftarPage> {
                                       syaratPelanggan,
                                     ),
                                   ),
-                                  Text(
-                                    'serta',
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: 12,
-                                      color: AppColors.teksSamar,
-                                    ),
-                                  ),
+                                  const TextSpan(text: ' serta '),
                                   _tautan(
                                     'Kebijakan Privasi',
                                     () => tampilkanDokumen(
@@ -274,16 +279,46 @@ class _DaftarPageState extends State<DaftarPage> with PantauForm<DaftarPage> {
                                   ),
                                 ],
                               ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                          // Tautan ke Masuk ada di dalam kartu (seperti
+                          // "Belum punya akun?" di halaman Masuk) agar tidak
+                          // bertumpuk dengan gelombang latar belakang.
+                          const SizedBox(height: 16),
+                          const Divider(height: 1, color: AppColors.garis),
+                          const SizedBox(height: 8),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                'Sudah punya akun?',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 13,
+                                  color: AppColors.teksSamar,
+                                ),
+                              ),
+                              TextButton(
+                                key: const Key('tautan-masuk'),
+                                onPressed: () => Navigator.of(context).pop(),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: AppColors.biruTua,
+                                  minimumSize: const Size(0, 40),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                  ),
+                                  textStyle: GoogleFonts.plusJakartaSans(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                child: const Text('Masuk'),
+                              ),
                             ],
                           ),
                         ],
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Sudah punya akun? Masuk'),
                   ),
                 ],
               ),
