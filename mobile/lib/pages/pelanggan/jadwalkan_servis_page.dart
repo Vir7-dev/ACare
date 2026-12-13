@@ -8,16 +8,10 @@ import '../../services/api_client.dart';
 import '../../services/layanan_service.dart';
 import '../../services/order_service.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/pemilih_jadwal.dart';
 import '../../widgets/editor_unit_ac.dart';
 import '../../widgets/indikator_tombol.dart';
 import 'kelola_alamat_page.dart';
-
-/// Nama hari & bulan singkat untuk pilihan tanggal (tanpa data locale).
-const _hari = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-const _bulan = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', //
-  'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
-];
 
 /// Jadwalkan servis berikutnya dengan teknisi yang sama dari pesanan
 /// [asal] yang sudah selesai. Data AC & alamat diisi dari pesanan itu.
@@ -168,7 +162,7 @@ class _JadwalkanServisPageState extends State<JadwalkanServisPage> {
       SnackBar(
         content: Text(
           'Jadwal dikirim ke ${widget.asal.namaTeknisi}. '
-          'Kamu akan diberi tahu saat teknisi menjawab.',
+          'Anda akan diberi tahu saat teknisi menjawab.',
         ),
       ),
     );
@@ -251,10 +245,21 @@ class _JadwalkanServisPageState extends State<JadwalkanServisPage> {
           _kartuAlamat(),
           const SizedBox(height: 20),
           _judul('Tanggal'),
-          _pilihTanggal(),
+          KalenderJadwal(
+            awal: _pilihanTanggal.first,
+            akhir: _pilihanTanggal.last,
+            terpilih: _tanggal,
+            onPilih: (t) => setState(() => _tanggal = t),
+          ),
           const SizedBox(height: 16),
           _judul('Jam (WIB)'),
-          _pilihJam(),
+          PilihanJam(
+            jamBuka: _jamBuka,
+            jamTutup: _jamTutup,
+            terpilih: _jam,
+            onPilih: (j) => setState(() => _jam = j),
+          ),
+          RingkasanJadwal(tanggal: _tanggal, jam: _jam),
           const SizedBox(height: 20),
           _isian(
             _catatan,
@@ -391,75 +396,6 @@ class _JadwalkanServisPageState extends State<JadwalkanServisPage> {
     ),
   );
 
-  Widget _pilihTanggal() => SizedBox(
-    height: 64,
-    child: ListView.separated(
-      scrollDirection: Axis.horizontal,
-      itemCount: _pilihanTanggal.length,
-      separatorBuilder: (_, _) => const SizedBox(width: 8),
-      itemBuilder: (_, i) {
-        final t = _pilihanTanggal[i];
-        final dipilih = _tanggal == t;
-        return InkWell(
-          key: Key('tanggal-$i'),
-          onTap: () => setState(() => _tanggal = t),
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            width: 56,
-            decoration: BoxDecoration(
-              color: dipilih ? AppColors.biru : Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: dipilih ? AppColors.biru : AppColors.garis,
-              ),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  _hari[t.weekday - 1],
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: dipilih ? Colors.white : AppColors.teksSamar,
-                  ),
-                ),
-                Text(
-                  '${t.day}',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: dipilih ? Colors.white : AppColors.teks,
-                  ),
-                ),
-                Text(
-                  _bulan[t.month - 1],
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: dipilih ? Colors.white : AppColors.teksSamar,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    ),
-  );
-
-  Widget _pilihJam() => Wrap(
-    spacing: 8,
-    runSpacing: 8,
-    children: [
-      for (var j = _jamBuka; j <= _jamTutup; j++)
-        _chip(
-          kunci: Key('jam-$j'),
-          label: '${j.toString().padLeft(2, '0')}.00',
-          dipilih: _jam == j,
-          onTap: () => setState(() => _jam = j),
-        ),
-    ],
-  );
-
   Widget _infoAturan() => Container(
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
@@ -476,7 +412,7 @@ class _JadwalkanServisPageState extends State<JadwalkanServisPage> {
           child: Text(
             'Teknisi punya waktu 2 jam untuk menerima jadwal. Setelah '
             'diterima, bayar biaya awal dalam 2 jam agar jadwal tidak batal. '
-            'Kamu akan diingatkan H-1 dan 1 jam sebelum servis.',
+            'Anda akan diingatkan H-1 dan 1 jam sebelum servis.',
             style: GoogleFonts.plusJakartaSans(
               fontSize: 11.5,
               color: AppColors.kuning,
