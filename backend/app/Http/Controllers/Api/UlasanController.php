@@ -38,7 +38,7 @@ class UlasanController extends Controller
         }
         if ($pesanan->ratingUlasan()->exists()) {
             return response()->json([
-                'message' => 'Kamu sudah memberi ulasan untuk pesanan ini.',
+                'message' => 'Anda sudah memberi ulasan untuk pesanan ini.',
                 'kode' => 'sudah_diulas',
             ], 409);
         }

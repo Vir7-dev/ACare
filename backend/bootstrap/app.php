@@ -32,7 +32,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Pesan galat umum API dalam bahasa Indonesia, siap tampil di aplikasi.
         $exceptions->render(fn (AuthenticationException $e, Request $request) => $request->is('api/*')
-            ? response()->json(['message' => 'Sesi kamu sudah berakhir. Silakan masuk lagi.', 'kode' => 'tidak_masuk'], 401)
+            ? response()->json(['message' => 'Sesi Anda sudah berakhir. Silakan masuk lagi.', 'kode' => 'tidak_masuk'], 401)
             : null);
         $exceptions->render(fn (NotFoundHttpException $e, Request $request) => $request->is('api/*')
             ? response()->json(['message' => 'Data tidak ditemukan.', 'kode' => 'tidak_ditemukan'], 404)

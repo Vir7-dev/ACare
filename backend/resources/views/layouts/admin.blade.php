@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>@yield('title', 'ACare Admin Portal')</title>
+    <title>@yield('title', 'Portal Admin ACare')</title>
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     @include('layouts.partials.tema')
@@ -146,7 +146,7 @@
                 <a href="{{ route('admin.dashboard') }}" class="block" aria-label="ACare Admin Portal, ke Beranda">
                     <img src="{{ asset('images/logo-acare-putih.png') }}" alt="ACare" class="w-32 h-auto">
                 </a>
-                <p class="mt-2 text-sm font-semibold text-white/70">Admin Portal</p>
+                <p class="mt-2 text-sm font-semibold text-white/70">Portal Admin</p>
             </div>
 
             <!-- Pencarian global -->

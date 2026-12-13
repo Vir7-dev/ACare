@@ -25,7 +25,7 @@ class PastikanAkunAktif
             }
 
             return response()->json([
-                'message' => 'Akun kamu diblokir. Hubungi Pusat Bantuan ACare.',
+                'message' => 'Akun Anda diblokir. Hubungi Pusat Bantuan ACare.',
                 'kode' => 'akun_diblokir',
             ], 403);
         }
