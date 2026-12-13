@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../services/api_client.dart';
 import '../../services/auth_service.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/dokumen_ketentuan.dart';
 import '../../widgets/auth_button.dart';
 import '../../widgets/auth_header.dart';
 import '../../widgets/auth_text_field.dart';
@@ -95,6 +96,21 @@ class _DaftarPageState extends State<DaftarPage> with PantauForm<DaftarPage> {
     Navigator.of(context).pop();
   }
 
+  Widget _tautan(String teks, VoidCallback onTap) => TextButton(
+    onPressed: onTap,
+    style: TextButton.styleFrom(
+      foregroundColor: AppColors.biruTua,
+      minimumSize: const Size(0, 40),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      textStyle: GoogleFonts.plusJakartaSans(
+        fontSize: 12,
+        fontWeight: FontWeight.w700,
+        decoration: TextDecoration.underline,
+      ),
+    ),
+    child: Text(teks),
+  );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -139,7 +155,7 @@ class _DaftarPageState extends State<DaftarPage> with PantauForm<DaftarPage> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Bergabung Dengan ACare dan nikmati\nKemudahan Merawat AC',
+                            'Bergabung dengan ACare dan nikmati\nkemudahan merawat AC',
                             style: GoogleFonts.plusJakartaSans(fontSize: 12),
                           ),
                           const SizedBox(height: 20),
@@ -217,26 +233,48 @@ class _DaftarPageState extends State<DaftarPage> with PantauForm<DaftarPage> {
                             memproses: _memproses,
                           ),
                           const SizedBox(height: 16),
-                          Center(
-                            child: Text.rich(
-                              textAlign: TextAlign.center,
-                              TextSpan(
+                          // Tautan dokumen bisa diketuk (dulu hanya teks
+                          // berwarna tanpa aksi).
+                          Column(
+                            children: [
+                              Text(
+                                'Dengan mendaftar, Anda menyetujui',
+                                textAlign: TextAlign.center,
                                 style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 11,
+                                  fontSize: 12,
                                   color: AppColors.teksSamar,
                                 ),
-                                children: const [
-                                  TextSpan(
-                                    text: 'Dengan Mendaftar Anda Menyetujui\n',
+                              ),
+                              Wrap(
+                                alignment: WrapAlignment.center,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  _tautan(
+                                    'Syarat dan Ketentuan',
+                                    () => tampilkanDokumen(
+                                      context,
+                                      'Syarat dan Ketentuan',
+                                      syaratPelanggan,
+                                    ),
                                   ),
-                                  TextSpan(
-                                    text: 'Syarat dan Ketentuan',
-                                    style: TextStyle(color: AppColors.biruTua),
+                                  Text(
+                                    'serta',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 12,
+                                      color: AppColors.teksSamar,
+                                    ),
                                   ),
-                                  TextSpan(text: ' ACare'),
+                                  _tautan(
+                                    'Kebijakan Privasi',
+                                    () => tampilkanDokumen(
+                                      context,
+                                      'Kebijakan Privasi',
+                                      privasiPelanggan,
+                                    ),
+                                  ),
                                 ],
                               ),
-                            ),
+                            ],
                           ),
                         ],
                       ),
