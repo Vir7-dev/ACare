@@ -9,8 +9,15 @@ use App\Http\Controllers\Admin\TransaksiController;
 use App\Http\Controllers\Admin\UlasanController;
 use App\Models\DetailPesanan;
 use App\Models\Pesanan;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Middleware\TrustProxies;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Symfony\Component\Mailer\Bridge\Brevo\Transport\BrevoTransportFactory;
+use Symfony\Component\Mailer\Transport\Dsn;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -44,6 +51,22 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Di belakang proxy (Railway, cloudflared) alamat IP dan https asli
+        // pengunjung ada di header X-Forwarded-*, dipercaya hanya bila diatur.
+        if ($proxy = config('app.proxy_tepercaya')) {
+            TrustProxies::at($proxy === '*' ? '*' : array_map('trim', explode(',', $proxy)));
+        }
+
+        Mail::extend('brevo', fn () => (new BrevoTransportFactory)->create(
+            new Dsn('brevo+api', 'default', (string) config('services.brevo.key')),
+        ));
+
+        // Aplikasi memeriksa pesanan tiap 3 detik, jadi batasnya longgar;
+        // dihitung per akun supaya satu jaringan tidak saling menghabiskan.
+        RateLimiter::for('api', fn (Request $request) => $request->user()
+            ? Limit::perMinute(240)->by('akun:'.$request->user()->getAuthIdentifier())
+            : Limit::perMinute(60)->by('ip:'.$request->ip()));
+
         View::composer('layouts.admin', function ($view): void {
             $view->with('jumlahTeknisiMenunggu', count(PenggunaController::teknisiMenunggu()));
             $view->with('jumlahPengaduanBaru', PengaduanController::jumlahBaru());
@@ -68,7 +91,9 @@ class AppServiceProvider extends ServiceProvider
                 ->get();
 
             $daftar = $pesananList->map(function (Pesanan $p) use ($bulan): array {
-                $waktu = $p->dibuat_pada;
+                // Database menyimpan UTC; tampilkan dalam WIB.
+                $waktu = $p->dibuat_pada?->copy()->timezone('Asia/Jakarta');
+                $selesai = $p->selesai_pada?->copy()->timezone('Asia/Jakarta');
                 $tanggalTeks = $waktu
                     ? $waktu->day.' '.$bulan[$waktu->month - 1].' '.$waktu->year
                     : '-';
@@ -150,8 +175,8 @@ class AppServiceProvider extends ServiceProvider
                         'proses' => $ambilBukti(['proses', 'kerja', 'process']),
                         'sesudah' => $ambilBukti(['sesudah', 'akhir', 'after']),
                         'catatan_teknisi' => $p->catatan_pengerjaan ?: '-',
-                        'waktu_selesai' => $p->selesai_pada
-                            ? $p->selesai_pada->day.' '.$bulan[$p->selesai_pada->month - 1].' '.$p->selesai_pada->year.', '.$p->selesai_pada->format('H.i')
+                        'waktu_selesai' => $selesai
+                            ? $selesai->day.' '.$bulan[$selesai->month - 1].' '.$selesai->year.', '.$selesai->format('H.i')
                             : '-',
                     ],
                     'rincian' => $rincian,

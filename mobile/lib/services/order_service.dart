@@ -201,9 +201,12 @@ class PesananPelanggan {
     final pembayaran = (j['pembayaran'] as List? ?? const [])
         .cast<Map<String, dynamic>>();
     final awal = pembayaran.where((p) => p['jenis'] == 'awal').firstOrNull;
-    final pelunasan = pembayaran
-        .where((p) => p['jenis'] == 'pelunasan')
-        .lastOrNull;
+    // Tagihan yang terbayar dua kali punya baris tambahan berstatus
+    // `tertahan`; yang berlaku tetap yang berhasil.
+    final daftarPelunasan = pembayaran.where((p) => p['jenis'] == 'pelunasan');
+    final pelunasan =
+        daftarPelunasan.where((p) => p['status'] == 'berhasil').lastOrNull ??
+        daftarPelunasan.lastOrNull;
     final biaya = j['biaya'] as Map<String, dynamic>? ?? const {};
     final rincian = (biaya['rincian'] as List? ?? const [])
         .cast<Map<String, dynamic>>();

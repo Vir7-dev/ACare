@@ -28,6 +28,10 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'brevo' => [
+        'key' => env('BREVO_API_KEY'),
+    ],
+
     // Pembayaran pelanggan (Payment Request API v3). Kunci mode Test
     // diawali xnd_development_; jangan pernah di-commit.
     'xendit' => [
@@ -36,8 +40,6 @@ return [
         'url' => env('XENDIT_URL', 'https://api.xendit.co'),
     ],
 
-    // Notifikasi push (FCM HTTP v1). File service account di luar git,
-    // path relatif terhadap folder backend.
     // Rute jalan teknisi -> pelanggan (OSRM). Bawaan server demo publik,
     // tanpa kunci API; RUTE_AKTIF=false untuk mematikan (garis lurus).
     'rute' => [
@@ -45,6 +47,8 @@ return [
         'osrm_url' => env('RUTE_OSRM_URL', 'https://router.project-osrm.org'),
     ],
 
+    // Notifikasi push (FCM HTTP v1): path file service account di luar git
+    // (relatif terhadap folder backend), atau langsung isi JSON-nya.
     'firebase' => [
         'credentials' => env('FIREBASE_CREDENTIALS'),
         'project_id' => env('FIREBASE_PROJECT_ID'),

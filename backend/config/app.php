@@ -54,6 +54,10 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    // Proxy di depan server (Railway, cloudflared): "*" atau daftar alamat IP
+    // dipisah koma. Kosong bila server diakses langsung.
+    'proxy_tepercaya' => env('PROXY_TEPERCAYA'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

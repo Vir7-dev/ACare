@@ -3,6 +3,12 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../theme/app_colors.dart';
 
+/// Catatan di atas setiap dokumen ketentuan: ACare hanya demo.
+const catatanDemo =
+    'ACare adalah proyek demo publik, bukan layanan komersial. Pembayaran '
+    'memakai mode uji dan tidak ada servis sungguhan. Jangan memasukkan data '
+    'pribadi atau dokumen asli.';
+
 /// Tampilkan dokumen ketentuan (Syarat & Ketentuan, Kebijakan Privasi) dalam
 /// dialog yang bisa digulir. Bentuknya sama dengan dokumen di registrasi
 /// teknisi.
@@ -29,9 +35,7 @@ Future<void> tampilkanDokumen(
             mainAxisSize: MainAxisSize.min,
             children: [
               const Text(
-                'Informasi berikut merupakan contoh struktur dokumen. '
-                'Sesuaikan isi final dengan kebijakan resmi ACare sebelum '
-                'aplikasi digunakan.',
+                catatanDemo,
                 style: TextStyle(
                   fontSize: 11,
                   color: AppColors.teksSamar,
@@ -68,15 +72,16 @@ const syaratPelanggan = [
       'kerahasiaan kata sandi Anda.',
   '2. Pemesanan dan biaya awal. Pesanan diproses setelah biaya awal layanan '
       'dibayar melalui QRIS, Virtual Account, atau e-wallet. Pembayaran tunai '
-      'tidak tersedia.',
+      'tidak tersedia. Pesanan yang belum dibayar dalam 60 menit batal '
+      'otomatis.',
   '3. Biaya perbaikan. Bila teknisi menemukan perbaikan tambahan, rinciannya '
       'dikirim ke aplikasi. Biaya ini hanya ditagih bila Anda menekan Setuju '
       'dalam 5 menit dan dibayar paling lambat 15 menit. Bila ditolak atau '
       'tidak dibayar, pekerjaan dilanjutkan dengan biaya awal saja.',
   '4. Pembatalan. Pesanan dapat dibatalkan selama teknisi belum ditemukan. '
       'Jadwal servis dapat dibatalkan sebelum dimulai.',
-  '5. Refund. Biaya yang sudah dibayar untuk pesanan yang batal dapat '
-      'diajukan refund dari menu Riwayat. Refund diproses oleh Admin ke '
+  '5. Refund. Biaya yang sudah dibayar untuk pesanan yang batal, atau '
+      'kelebihan bayar, dapat diajukan refund dari menu Riwayat. Refund diproses oleh Admin ke '
       'rekening bank atau e-wallet yang Anda isi.',
   '6. Jadwal servis. Jadwal dapat dipilih mulai besok sampai 30 hari ke '
       'depan pada pukul 08.00–20.00 WIB. Teknisi memiliki waktu 2 jam untuk '

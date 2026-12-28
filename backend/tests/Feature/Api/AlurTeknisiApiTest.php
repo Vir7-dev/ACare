@@ -540,6 +540,26 @@ class AlurTeknisiApiTest extends TestCase
         $this->assertSame(15.0, (float) Pesanan::find($berjalan)->persentase_platform);
     }
 
+    public function test_setuju_dua_kali_hanya_membuat_satu_tagihan(): void
+    {
+        $a = $this->teknisi('andi', 1.135, 104.045);
+        $id = $this->pesanDanBayar('Cek AC');
+        $this->sampaiPengecekan($a, $id);
+        $this->sebagai($a)->postJson("/api/teknisi/pekerjaan/{$id}/biaya", [
+            'item' => [['nama' => 'Isi freon', 'jenis' => 'jasa', 'harga' => 150000]],
+        ])->assertOk();
+
+        // Dua permintaan membaca status yang sama sebelum salah satunya selesai.
+        $alur = app(AlurPesanan::class);
+        [$satu, $dua] = [Pesanan::findOrFail($id), Pesanan::findOrFail($id)];
+        $this->assertTrue($alur->tanggapiBiaya($satu, true));
+        $this->assertFalse($alur->tanggapiBiaya($dua, true));
+        $this->assertFalse($alur->tanggapiBiaya($dua, false));
+
+        $this->assertSame(1, Pembayaran::where('id_pesanan', $id)->where('jenis_pembayaran', 'pelunasan')->count());
+        $this->assertSame('menunggu_pembayaran', Pesanan::findOrFail($id)->status_pesanan);
+    }
+
     public function test_biaya_tidak_ditanggapi_5_menit_dianggap_ditolak(): void
     {
         $a = $this->teknisi('andi', 1.135, 104.045);

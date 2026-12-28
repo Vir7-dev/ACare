@@ -105,12 +105,17 @@ class Fcm
         if (! $path) {
             return null;
         }
-        $path = preg_match('/^([A-Za-z]:[\\\\\/]|\/)/', $path) ? $path : base_path($path);
-        if (! is_readable($path)) {
-            return null;
+        if (str_starts_with(ltrim($path), '{')) {
+            $isi = $path; // isi JSON langsung, untuk hosting tanpa unggah file
+        } else {
+            $path = preg_match('/^([A-Za-z]:[\\\\\/]|\/)/', $path) ? $path : base_path($path);
+            if (! is_readable($path)) {
+                return null;
+            }
+            $isi = (string) file_get_contents($path);
         }
 
-        $akun = json_decode((string) file_get_contents($path), true);
+        $akun = json_decode($isi, true);
 
         return is_array($akun) && isset($akun['client_email'], $akun['private_key'], $akun['project_id']) ? $akun : null;
     }

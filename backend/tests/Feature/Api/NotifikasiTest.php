@@ -215,7 +215,7 @@ class NotifikasiTest extends TestCase
     public function test_batal_otomatis_tanpa_teknisi_memberi_tahu_pelanggan(): void
     {
         Bus::fake();
-        $this->teknisi->teknisi()->update(['status_ketersediaan' => 'offline']);
+        $this->teknisi->teknisi()->update(['status_ketersediaan' => 'tidak_tersedia']);
         $p = $this->pesanan();
         app(AlurPesanan::class)->pembayaranBerhasil($p->pembayaran()->first(), 'QRIS');
 

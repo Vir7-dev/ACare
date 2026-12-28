@@ -9,6 +9,7 @@ use App\Models\Pesanan;
 use App\Services\AlurPesanan;
 use App\Services\Xendit;
 use App\Services\XenditException;
+use App\Support\ModeDemo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -56,13 +57,13 @@ class PembayaranController extends Controller
     }
 
     /**
-     * Hanya env local/testing. Bila tagihan sudah dibuat di Xendit, Xendit
+     * Hanya mode demo (MODE_DEMO). Bila tagihan sudah dibuat di Xendit, Xendit
      * diminta mensimulasikan pembayaran (hasil lewat webhook). Bila belum,
      * tagihan langsung dianggap lunas tanpa Xendit.
      */
     public function simulasi(Request $request, int $id, int $idPembayaran): JsonResponse|PesananResource
     {
-        abort_unless(app()->environment(['local', 'testing']), 404);
+        abort_unless(ModeDemo::bisaSimulasiBayar(), 404);
         [$pesanan, $pembayaran] = $this->tagihan($request, $id, $idPembayaran);
 
         if ($pembayaran->status_pembayaran !== Pembayaran::MENUNGGU) {

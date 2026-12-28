@@ -13,9 +13,10 @@ use Illuminate\Support\Facades\DB;
  * Perpindahan status pesanan yang melibatkan lebih dari satu pihak:
  * pembayaran lunas, pencarian dan tawaran teknisi, biaya tambahan, selesai.
  *
- * Batas waktu (tawaran 30 detik, persetujuan biaya 5 menit, bayar biaya
- * perbaikan 15 menit, pencarian 15 menit) diperiksa lewat perbarui(): dipanggil setiap ada permintaan
- * yang menyangkut pesanan itu, dan tiap menit oleh perintah pesanan:proses.
+ * Batas waktu (bayar biaya awal 60 menit, tawaran 30 detik, persetujuan
+ * biaya 5 menit, bayar biaya perbaikan 15 menit, pencarian 15 menit)
+ * diperiksa lewat perbarui(): dipanggil setiap ada permintaan yang
+ * menyangkut pesanan itu, dan tiap menit oleh perintah pesanan:proses.
  */
 class AlurPesanan
 {
@@ -27,44 +28,91 @@ class AlurPesanan
 
     // ---------- Pembayaran ----------
 
-    /** Dipanggil saat pembayaran lunas (webhook Xendit atau simulasi). */
-    public function pembayaranBerhasil(Pembayaran $pembayaran, ?string $metode = null): void
+    /**
+     * Dipanggil saat pembayaran lunas (webhook Xendit, pemeriksaan status,
+     * atau simulasi). $idPermintaan adalah payment_request_id yang dibayar.
+     */
+    public function pembayaranBerhasil(Pembayaran $pembayaran, ?string $metode = null, ?string $idPermintaan = null): void
     {
-        // Webhook yang sama bisa datang lebih dari sekali. Tagihan yang sudah
-        // lunas, tertahan, atau dikembalikan tidak boleh diproses ulang.
-        // Kedaluwarsa tetap diproses: pesanan batal tetapi VA telanjur dibayar.
-        if (! in_array($pembayaran->status_pembayaran, [Pembayaran::MENUNGGU, Pembayaran::KEDALUWARSA], true)) {
+        DB::transaction(function () use ($pembayaran, $metode, $idPermintaan) {
+            // Baris dikunci supaya webhook dan pemeriksaan status yang datang
+            // bersamaan tidak memproses tagihan yang sama dua kali.
+            $pesanan = Pesanan::query()->lockForUpdate()->findOrFail($pembayaran->id_pesanan);
+            $tagihan = Pembayaran::query()->lockForUpdate()->findOrFail($pembayaran->id_pembayaran);
+            $tagihan->setRelation('pesanan', $pesanan);
+            $statusLama = $tagihan->status_pembayaran;
+
+            // Kedaluwarsa tetap diproses: pesanan batal tetapi VA telanjur dibayar.
+            if (! in_array($statusLama, [Pembayaran::MENUNGGU, Pembayaran::KEDALUWARSA], true)) {
+                $this->catatPembayaranGanda($tagihan, $metode, $idPermintaan);
+
+                return;
+            }
+
+            $awal = $tagihan->jenis_pembayaran === Pembayaran::AWAL;
+            // Dana ditahan untuk refund bila pesanan tidak lagi menunggunya:
+            // sudah dibatalkan, atau batas bayar biaya perbaikan sudah lewat.
+            $tertahan = $awal
+                ? $pesanan->status_pesanan === Pesanan::DIBATALKAN
+                : $statusLama !== Pembayaran::MENUNGGU || $pesanan->status_pesanan !== Pesanan::MENUNGGU_PEMBAYARAN;
+
+            $tagihan->update([
+                'status_pembayaran' => $tertahan ? Pembayaran::TERTAHAN : Pembayaran::BERHASIL,
+                'waktu_pembayaran' => now(),
+                'metode_pembayaran' => $metode ?? $tagihan->metode_pembayaran,
+                // Pelanggan bisa membayar kode lama setelah ganti metode:
+                // simpan permintaan yang benar-benar dibayar.
+                'referensi_transaksi' => $idPermintaan ?? $tagihan->referensi_transaksi,
+            ]);
+
+            if ($tertahan) {
+                $this->beritahuDanaTertahan($pesanan, 'Pembayaran Anda diterima setelah pesanan tidak lagi menunggunya.');
+            } elseif (! $awal) {
+                // Biaya perbaikan lunas: teknisi melanjutkan perbaikan.
+                $pesanan->update(['status_pesanan' => Pesanan::DIKERJAKAN, 'dikerjakan_pada' => now()]);
+            } elseif ($pesanan->status_pesanan === Pesanan::MENCARI_TEKNISI) {
+                $pesanan->update(['pencarian_dimulai_pada' => now(), 'teknisi_menolak' => []]);
+                $this->tawarkanBerikutnya($pesanan);
+            } elseif ($pesanan->status_pesanan === Pesanan::TERJADWAL) {
+                // Pesanan terjadwal: teknisi sudah ditentukan, tidak dicari.
+                app(JadwalServis::class)->sudahDibayar($pesanan);
+            }
+        });
+        $pembayaran->refresh();
+    }
+
+    /**
+     * Tagihan sudah dibayar, lalu permintaan pembayaran lain untuk tagihan
+     * yang sama ikut dibayar (misal QRIS lalu VA). Uangnya dicatat sebagai
+     * dana tertahan supaya bisa direfund. Webhook yang diulang diabaikan.
+     */
+    private function catatPembayaranGanda(Pembayaran $tagihan, ?string $metode, ?string $idPermintaan): void
+    {
+        if ($idPermintaan === null
+            || Pembayaran::query()->where('referensi_transaksi', $idPermintaan)->exists()) {
             return;
         }
 
-        DB::transaction(function () use ($pembayaran, $metode) {
-            $pembayaran->update([
-                'status_pembayaran' => Pembayaran::BERHASIL,
-                'waktu_pembayaran' => now(),
-                'metode_pembayaran' => $metode ?? $pembayaran->metode_pembayaran,
-            ]);
-            $pesanan = $pembayaran->pesanan;
+        $tagihan->pesanan->pembayaran()->create([
+            'jenis_pembayaran' => $tagihan->jenis_pembayaran,
+            'metode_pembayaran' => $metode,
+            'jumlah_bayar' => $tagihan->jumlah_bayar,
+            'status_pembayaran' => Pembayaran::TERTAHAN,
+            'referensi_transaksi' => $idPermintaan,
+            'waktu_pembayaran' => now(),
+        ]);
+        $this->beritahuDanaTertahan($tagihan->pesanan, 'Tagihan yang sama terbayar dua kali.');
+    }
 
-            if ($pembayaran->jenis_pembayaran === Pembayaran::AWAL) {
-                if ($pesanan->status_pesanan === Pesanan::MENCARI_TEKNISI) {
-                    $pesanan->update(['pencarian_dimulai_pada' => now(), 'teknisi_menolak' => []]);
-                    $this->tawarkanBerikutnya($pesanan);
-                } elseif ($pesanan->status_pesanan === Pesanan::TERJADWAL) {
-                    // Pesanan terjadwal: teknisi sudah ditentukan, tidak dicari.
-                    app(JadwalServis::class)->sudahDibayar($pesanan);
-                } elseif ($pesanan->status_pesanan === Pesanan::DIBATALKAN) {
-                    // Dibayar setelah dibatalkan: dana ditahan untuk refund.
-                    $pembayaran->update(['status_pembayaran' => Pembayaran::TERTAHAN]);
-                }
-            } elseif ($pesanan->status_pesanan === Pesanan::MENUNGGU_PEMBAYARAN) {
-                // Biaya perbaikan lunas: teknisi melanjutkan perbaikan.
-                $pesanan->update(['status_pesanan' => Pesanan::DIKERJAKAN, 'dikerjakan_pada' => now()]);
-            } elseif ($pembayaran->jenis_pembayaran === Pembayaran::PELUNASAN) {
-                // Dibayar setelah batas bayar lewat (pesanan sudah lanjut
-                // dengan biaya awal): dana ditahan untuk refund.
-                $pembayaran->update(['status_pembayaran' => Pembayaran::TERTAHAN]);
-            }
-        });
+    private function beritahuDanaTertahan(Pesanan $pesanan, string $sebab): void
+    {
+        $berakhir = in_array($pesanan->status_pesanan, [Pesanan::SELESAI, Pesanan::DIBATALKAN], true);
+        app(Pemberitahu::class)->kirim(
+            (int) $pesanan->id_pelanggan, 'dana_tertahan', 'Dana bisa direfund',
+            $sebab.' Dana ditahan dan bisa diajukan refund dari Riwayat'
+                .($berakhir ? '.' : ' setelah pesanan selesai.'),
+            $pesanan,
+        );
     }
 
     // ---------- Pencarian dan tawaran teknisi ----------
@@ -77,16 +125,39 @@ class AlurPesanan
     {
         if (in_array($pesanan->status_pesanan, Pesanan::STATUS_JADWAL, true)) {
             app(JadwalServis::class)->perbarui($pesanan);
-            $pesanan->refresh();
         } elseif ($pesanan->status_pesanan === Pesanan::MENCARI_TEKNISI && $pesanan->pencarian_dimulai_pada) {
             $this->perbaruiPencarian($pesanan);
+        } elseif ($pesanan->batasBayarAwalLewat()) {
+            $this->batalkanBelumDibayar($pesanan);
         } elseif ($pesanan->batasPersetujuanLewat()) {
             $this->tanggapiBiaya($pesanan, false);
         } elseif ($pesanan->batasBayarBiayaLewat()) {
             $this->batalBayarBiaya($pesanan);
+        } else {
+            return $pesanan;
         }
 
-        return $pesanan;
+        // Langkah di atas mengubah salinan yang dikunci: muat hasilnya.
+        return $pesanan->refresh();
+    }
+
+    /** Biaya awal tidak dibayar sampai batas waktu: pesanan dan tagihannya hangus. */
+    private function batalkanBelumDibayar(Pesanan $pesanan): void
+    {
+        DB::transaction(function () use ($pesanan) {
+            $pesanan = Pesanan::query()->lockForUpdate()->find($pesanan->id_pesanan);
+            if (! $pesanan?->batasBayarAwalLewat()) {
+                return;
+            }
+
+            $pesanan->update([
+                'status_pesanan' => Pesanan::DIBATALKAN,
+                'dibatalkan_pada' => now(),
+                'alasan_pembatalan' => Pesanan::ALASAN_BELUM_DIBAYAR,
+            ]);
+            $pesanan->pembayaran()->where('status_pembayaran', Pembayaran::MENUNGGU)
+                ->update(['status_pembayaran' => Pembayaran::KEDALUWARSA]);
+        });
     }
 
     private function perbaruiPencarian(Pesanan $pesanan): void
@@ -249,10 +320,19 @@ class AlurPesanan
      * teknisi baru memperbaiki setelah lunas, paling lambat
      * Pesanan::BATAS_BAYAR_BIAYA_MENIT. Ditolak: teknisi melanjutkan
      * pekerjaan dengan biaya awal saja.
+     *
+     * Mengembalikan false bila rincian sudah ditanggapi (misal tombol
+     * ditekan dua kali): tidak ada tagihan kedua.
      */
-    public function tanggapiBiaya(Pesanan $pesanan, bool $setuju): void
+    public function tanggapiBiaya(Pesanan $pesanan, bool $setuju): bool
     {
-        DB::transaction(function () use ($pesanan, $setuju) {
+        return DB::transaction(function () use ($pesanan, $setuju) {
+            $pesanan = Pesanan::query()->lockForUpdate()->find($pesanan->id_pesanan);
+            if ($pesanan?->status_pesanan !== Pesanan::MENUNGGU_PERSETUJUAN_BIAYA
+                || $pesanan->status_biaya !== Pesanan::BIAYA_MENUNGGU) {
+                return false;
+            }
+
             $pesanan->status_biaya = $setuju ? Pesanan::BIAYA_DISETUJUI : Pesanan::BIAYA_DITOLAK;
             $pesanan->biaya_ditanggapi_pada = now();
             $pesanan->total_biaya = $pesanan->hitungTotalBiaya();
@@ -268,12 +348,14 @@ class AlurPesanan
                     'status_pembayaran' => Pembayaran::MENUNGGU,
                 ]);
 
-                return;
+                return true;
             }
 
             $pesanan->status_pesanan = Pesanan::DIKERJAKAN;
             $pesanan->dikerjakan_pada = now();
             $pesanan->save();
+
+            return true;
         });
     }
 

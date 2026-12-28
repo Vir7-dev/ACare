@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\Admin\PencairanController;
+use App\Models\Pendapatan;
 use App\Models\PengajuanDana;
 use App\Models\Pengguna;
 use App\Models\Pesanan;
@@ -206,6 +207,7 @@ class PencairanRefundAdminTest extends TestCase
     {
         $this->masukSebagaiAdmin();
         $id = $this->pencairan->id_pengajuan;
+        $this->beriPendapatan(200000);
         $this->kirim(['id' => $id, 'status' => 'Ditolak', 'alasan' => 'Keliru'])->assertOk();
 
         $this->kirim(['id' => $id, 'status' => 'Menunggu'], pulihkan: true)
@@ -217,5 +219,57 @@ class PencairanRefundAdminTest extends TestCase
         $this->assertSame('menunggu', $this->pencairan->status);
         $this->assertNull($this->pencairan->alasan_penolakan);
         $this->assertNull($this->pencairan->diproses_pada);
+    }
+
+    public function test_yang_sudah_ditransfer_tidak_bisa_dipulihkan(): void
+    {
+        $this->masukSebagaiAdmin();
+        $id = $this->pencairan->id_pengajuan;
+        $this->kirim(['id' => $id, 'status' => 'Disetujui'])->assertOk();
+        $this->kirim(['id' => $id, 'status' => 'Selesai Ditransfer', 'referensi' => 'TF-9'])->assertOk();
+
+        foreach (['Menunggu', 'Disetujui', 'Ditolak'] as $status) {
+            $this->kirim(['id' => $id, 'status' => $status, 'alasan' => 'x'], pulihkan: true)
+                ->assertStatus(422)
+                ->assertJson(['pesan' => "Pengajuan {$id} sudah selesai ditransfer dan tidak bisa diubah lagi."]);
+        }
+        $this->assertSame('TF-9', $this->pencairan->refresh()->referensi_transfer);
+    }
+
+    public function test_penolakan_tidak_bisa_dipulihkan_bila_dana_sudah_diajukan_lagi(): void
+    {
+        $this->masukSebagaiAdmin();
+        // Saldo 150.000 terpakai penuh oleh pengajuan ini (50.000 sudah dicairkan).
+        $this->beriPendapatan(200000);
+        $id = $this->pencairan->id_pengajuan;
+        $this->kirim(['id' => $id, 'status' => 'Ditolak', 'alasan' => 'Keliru'])->assertOk();
+        PengajuanDana::create([
+            'jenis' => 'pencairan', 'id_pemohon' => $this->teknisi->id_pengguna, 'nominal' => 150000,
+            'nama_bank' => 'BNI', 'no_rekening' => '1234567890', 'atas_nama' => 'Rizky Pratama',
+        ]);
+
+        $this->kirim(['id' => $id, 'status' => 'Menunggu'], pulihkan: true)->assertStatus(422);
+        $this->assertSame('ditolak', $this->pencairan->refresh()->status);
+    }
+
+    public function test_satu_pengajuan_gagal_membatalkan_semua_perubahan(): void
+    {
+        $this->masukSebagaiAdmin();
+
+        $this->postJson(route('admin.pencairan.status'), ['perubahan' => [
+            ['id' => $this->pencairan->id_pengajuan, 'status' => 'Disetujui'],
+            ['id' => $this->selesai->id_pengajuan, 'status' => 'Disetujui'],
+        ]])->assertStatus(422);
+        $this->assertSame('menunggu', $this->pencairan->refresh()->status);
+    }
+
+    private function beriPendapatan(int $jumlah): void
+    {
+        $pesanan = Pesanan::query()->firstOrFail();
+        $pesanan->update(['id_teknisi' => $this->teknisi->id_pengguna]);
+        Pendapatan::create([
+            'id_pesanan' => $pesanan->id_pesanan, 'id_teknisi' => $this->teknisi->id_pengguna,
+            'persentase_platform' => 0, ...Pendapatan::hitung($jumlah, 0),
+        ]);
     }
 }

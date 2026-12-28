@@ -86,6 +86,11 @@ class Pesanan extends Model
 
     public const ALASAN_TANPA_TEKNISI = 'Tidak ada teknisi yang menerima dalam batas waktu';
 
+    /** Pesanan yang biaya awalnya tidak dibayar selama ini batal otomatis. */
+    public const BATAS_BAYAR_AWAL_MENIT = 60;
+
+    public const ALASAN_BELUM_DIBAYAR = 'Biaya awal tidak dibayar sampai batas waktu';
+
     /**
      * Status ketika pesanan sedang dikerjakan teknisi (teknisi sibuk).
      * Termasuk menunggu pembayaran biaya perbaikan: teknisi menunggu di
@@ -200,6 +205,26 @@ class Pesanan extends Model
         return $this->status_biaya === self::BIAYA_MENUNGGU
             && $this->batas_persetujuan_biaya !== null
             && $this->batas_persetujuan_biaya->isPast();
+    }
+
+    /**
+     * Batas bayar biaya awal pesanan "sekarang" (null bila sudah dibayar).
+     * Kode bayar yang masih berlaku ditunggu sampai habis.
+     */
+    public function batasBayarAwal(): ?Carbon
+    {
+        if ($this->status_pesanan !== self::MENCARI_TEKNISI || $this->pencarian_dimulai_pada || ! $this->dibuat_pada) {
+            return null;
+        }
+        $batas = $this->dibuat_pada->copy()->addMinutes(self::BATAS_BAYAR_AWAL_MENIT);
+        $kode = $this->pembayaran()->where('status_pembayaran', Pembayaran::MENUNGGU)->max('kedaluwarsa_pada');
+
+        return $kode && Carbon::parse($kode)->gt($batas) ? Carbon::parse($kode) : $batas;
+    }
+
+    public function batasBayarAwalLewat(): bool
+    {
+        return $this->batasBayarAwal()?->isPast() ?? false;
     }
 
     /** Batas bayar biaya perbaikan (null bila tidak sedang menunggu pembayaran). */

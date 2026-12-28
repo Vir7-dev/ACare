@@ -46,10 +46,13 @@ class PesananObserver
             Pesanan::DIKERJAKAN => $this->dikerjakan($p, $sebelum),
             Pesanan::MENUNGGU_PEMBAYARAN => $this->menungguPembayaran($p),
             Pesanan::SELESAI => $this->selesai($p),
-            Pesanan::DIBATALKAN => $p->alasan_pembatalan === Pesanan::ALASAN_TANPA_TEKNISI
-                ? $this->kePelanggan($p, 'tanpa_teknisi', 'Belum ada teknisi tersedia',
-                    'Pesanan dibatalkan otomatis. Dana Anda ditahan dan bisa diajukan refund.')
-                : null,
+            Pesanan::DIBATALKAN => match ($p->alasan_pembatalan) {
+                Pesanan::ALASAN_TANPA_TEKNISI => $this->kePelanggan($p, 'tanpa_teknisi', 'Belum ada teknisi tersedia',
+                    'Pesanan dibatalkan otomatis. Dana Anda ditahan dan bisa diajukan refund.'),
+                Pesanan::ALASAN_BELUM_DIBAYAR => $this->kePelanggan($p, 'belum_dibayar', 'Pesanan dibatalkan otomatis',
+                    'Biaya awal belum dibayar sampai batas waktu. Silakan pesan lagi bila masih perlu.'),
+                default => null,
+            },
             default => null,
         };
     }

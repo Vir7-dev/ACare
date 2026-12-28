@@ -21,7 +21,7 @@ class LayananSeeder extends Seeder
         ];
 
         foreach ($daftar as [$nama, $deskripsi, $harga, $durasi]) {
-            Layanan::updateOrCreate(
+            Layanan::firstOrCreate(
                 ['nama_layanan' => $nama],
                 [
                     'deskripsi_layanan' => $deskripsi,

@@ -98,7 +98,12 @@ class PesananController extends Controller
             ], 409);
         }
 
-        $this->alur->tanggapiBiaya($pesanan, $request->boolean('setuju'));
+        if (! $this->alur->tanggapiBiaya($pesanan, $request->boolean('setuju'))) {
+            return response()->json([
+                'message' => 'Rincian biaya ini sudah ditanggapi.',
+                'kode' => 'tidak_ada_persetujuan',
+            ], 409);
+        }
 
         return new PesananResource($pesanan->refresh()->load(self::RELASI));
     }
@@ -129,6 +134,10 @@ class PesananController extends Controller
 
             return (new PesananResource($hasil->refresh()->load(self::RELASI)))->response()->setStatusCode(201);
         }
+
+        // Pesanan lama yang tidak pernah dibayar tidak menghalangi pesanan baru.
+        Pesanan::query()->where('id_pelanggan', $pengguna->id_pengguna)->aktif()
+            ->get()->each(fn (Pesanan $p) => $this->alur->perbarui($p));
 
         if (Pesanan::query()->where('id_pelanggan', $pengguna->id_pengguna)->aktif()->exists()) {
             return response()->json([
@@ -194,14 +203,13 @@ class PesananController extends Controller
         $request->validate(['alasan' => ['nullable', 'string', 'max:255']]);
         $pesanan = $this->milik($request, $id);
 
-        if (! $pesanan->bisaDibatalkan()) {
-            return response()->json([
-                'message' => 'Pesanan tidak bisa dibatalkan karena teknisi sudah ditemukan.',
-                'kode' => 'tidak_bisa_dibatalkan',
-            ], 422);
-        }
+        $batal = DB::transaction(function () use ($request, $pesanan) {
+            // Dikunci: pembayaran atau teknisi yang menerima bisa datang bersamaan.
+            $pesanan = Pesanan::query()->lockForUpdate()->findOrFail($pesanan->id_pesanan);
+            if (! $pesanan->bisaDibatalkan()) {
+                return false;
+            }
 
-        DB::transaction(function () use ($request, $pesanan) {
             $pesanan->update([
                 'status_pesanan' => Pesanan::DIBATALKAN,
                 'dibatalkan_pada' => now(),
@@ -219,7 +227,17 @@ class PesananController extends Controller
                     $p->update(['status_pembayaran' => Pembayaran::TERTAHAN]);
                 }
             }
+
+            return true;
         });
+
+        if (! $batal) {
+            return response()->json([
+                'message' => 'Pesanan tidak bisa dibatalkan karena teknisi sudah ditemukan.',
+                'kode' => 'tidak_bisa_dibatalkan',
+            ], 422);
+        }
+        $pesanan->refresh();
 
         if ($pesanan->terjadwal() && $pesanan->id_teknisi) {
             app(Pemberitahu::class)->kirim(
