@@ -170,6 +170,7 @@ class JadwalServis
                 'unit_ac' => $daftarUnit,
                 'detail_layanan' => $data['detail_layanan'] ?: null,
                 'catatan_pelanggan' => $data['catatan'] ?? null,
+                'persentase_platform' => $layanan->persentase_platform,
                 'batas_konfirmasi' => now()->addHours(Pesanan::BATAS_KONFIRMASI_JAM),
             ]);
             $pesanan->detail()->create([

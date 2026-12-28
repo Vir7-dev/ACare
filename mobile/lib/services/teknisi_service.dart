@@ -82,6 +82,9 @@ class TawaranPesanan {
   /// Biaya awal yang sudah dibayar pelanggan.
   final int ongkosAwal;
 
+  /// Potongan platform (%), dikunci server saat pesanan dibuat.
+  final double persentasePlatform;
+
   /// Layanan yang bisa bertambah biaya setelah pengecekan.
   final bool bisaBiayaTambahan;
   final String namaPelanggan;
@@ -105,6 +108,7 @@ class TawaranPesanan {
     required this.layanan,
     required this.unitAc,
     required this.ongkosAwal,
+    this.persentasePlatform = 10,
     required this.bisaBiayaTambahan,
     required this.namaPelanggan,
     required this.teleponPelanggan,
@@ -154,6 +158,7 @@ class TawaranPesanan {
                 ].join(' ') +
                 (merek == null || merek.isEmpty ? '' : ' • $merek'),
       ongkosAwal: (j['biaya_awal'] as num?)?.toInt() ?? 0,
+      persentasePlatform: (j['persentase_platform'] as num?)?.toDouble() ?? 10,
       bisaBiayaTambahan: j['bisa_biaya_tambahan'] == true,
       namaPelanggan: pelanggan['nama'] as String? ?? '',
       teleponPelanggan: pelanggan['no_telepon'] as String? ?? '',
@@ -170,6 +175,17 @@ class TawaranPesanan {
             f['id'] as int,
       ],
     );
+  }
+
+  /// Bagian teknisi dari [total] yang dibayar pelanggan.
+  int hitungKomisi(int total) =>
+      total - (total * persentasePlatform / 100).round();
+
+  /// Misal `10%` atau `12,5%`.
+  String get labelPotongan {
+    final p = persentasePlatform;
+    final teks = p == p.roundToDouble() ? '${p.toInt()}' : '$p';
+    return '${teks.replaceAll('.', ',')}%';
   }
 }
 
@@ -425,9 +441,6 @@ class TeknisiService {
 
   static final TeknisiService instance = TeknisiService._();
 
-  /// Potongan platform (%) dari total yang dibayar pelanggan.
-  static const int persentasePlatform = 10;
-
   /// Minimum pencairan saldo (Rp).
   static const int minimumPencairan = 50000;
 
@@ -471,9 +484,6 @@ class TeknisiService {
   Timer? _timerPeriksa;
   Timer? _timerLokasi;
   bool _sedangPeriksa = false;
-
-  static int hitungKomisi(int totalDibayar) =>
-      totalDibayar - (totalDibayar * persentasePlatform / 100).round();
 
   /// Pendapatan bersih hari ini (WIB), dihitung server.
   int get pendapatanHariIni => dompet.value?.pendapatanHariIni ?? 0;
@@ -729,7 +739,7 @@ class TeknisiService {
           'foto_tambahan[$i]': tambahan[i],
       },
     );
-    final komisi = hitungKomisi(p.totalTagihan);
+    final komisi = p.pesanan.hitungKomisi(p.totalTagihan);
     // Pendapatan dicatat server saat pesanan selesai; muat ulang dompet.
     unawaited(muatDompet());
     pekerjaan.value = null;

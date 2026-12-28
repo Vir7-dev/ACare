@@ -105,6 +105,8 @@ class LayananController extends Controller
                         'deskripsi_layanan' => $deskripsi !== '' ? $deskripsi : null,
                         'harga' => $harga,
                         'estimasi_durasi' => $durasiMenit,
+                        // Berlaku untuk pesanan baru; pesanan lama sudah dikunci.
+                        'persentase_platform' => $item['persentase_platform'] ?? $model->persentase_platform,
                         'status_layanan' => $statusDb,
                     ]);
                     $idDipertahankan[] = (int) $model->id_layanan;

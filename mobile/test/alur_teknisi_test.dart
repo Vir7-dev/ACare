@@ -130,6 +130,33 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('Potongan platform mengikuti angka pesanan dari server', (
+    tester,
+  ) async {
+    final p = server().tawarkan();
+    p['persentase_platform'] = 12.5;
+    await buka(tester);
+    await online(tester);
+    await tester.tap(find.text('Terima Pesanan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Saya Sudah Tiba'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mulai Pengecekan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ambil Foto'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Input Biaya Perbaikan'));
+    await tester.pumpAndSettle();
+
+    // Biaya awal 100.000 dipotong 12,5% = 87.500.
+    expect(find.textContaining('12,5%'), findsOneWidget);
+    expect(find.textContaining('87.500'), findsOneWidget);
+
+    layanan.reset();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('Alur kerja lengkap: terima, cek, ajukan biaya, disetujui, '
       'upload bukti, komisi masuk', (tester) async {
     final p = server().tawarkan();

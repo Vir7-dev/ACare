@@ -111,7 +111,7 @@ class _MasukPageState extends State<MasukPage> with PantauForm<MasukPage> {
         await _dialog(
           'Akun belum diverifikasi',
           'Akun Anda belum diverifikasi oleh Admin. Kami akan mengirim '
-              'notifikasi setelah dokumen Anda selesai diperiksa.',
+              'email setelah dokumen Anda selesai diperiksa.',
         );
         return;
       case HasilLogin.ditolak:

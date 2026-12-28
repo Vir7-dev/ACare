@@ -52,6 +52,7 @@ class PekerjaanTeknisiResource extends JsonResource
             'merek' => $this->merek,
             'unit' => $this->daftarUnit(),
             'biaya_awal' => (int) ($layanan?->subtotal ?? 0),
+            'persentase_platform' => (float) $this->persentase_platform,
             'detail_layanan' => $this->detail_layanan ?? (object) [],
             'catatan' => $this->catatan_pelanggan,
             'pelanggan' => [

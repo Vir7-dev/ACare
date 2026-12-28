@@ -307,8 +307,8 @@ class _DompetTeknisiPageState extends State<DompetTeknisiPage> {
                         Padding(
                           padding: const EdgeInsets.only(top: 8),
                           child: Text(
-                            'Belum ada pendapatan. Pendapatan masuk setelah pelanggan '
-                            'melunasi pesanan.',
+                            'Belum ada pendapatan. Pendapatan masuk begitu pesanan '
+                            'selesai.',
                             style: _kecil,
                           ),
                         ),

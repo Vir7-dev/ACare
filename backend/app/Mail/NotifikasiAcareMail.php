@@ -11,11 +11,12 @@ class NotifikasiAcareMail extends Mailable
     public function __construct(
         public string $nama,
         public string $pesan,
+        public string $subjek = 'Notifikasi ACare',
     ) {}
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Notifikasi ACare');
+        return new Envelope(subject: $this->subjek);
     }
 
     public function content(): Content

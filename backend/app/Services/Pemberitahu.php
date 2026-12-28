@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\KirimEmailNotifikasi;
 use App\Jobs\KirimNotifikasiFcm;
 use App\Models\Notifikasi;
 use App\Models\Pesanan;
@@ -9,7 +10,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Satu pintu untuk memberi tahu pengguna: dicatat di tabel `notifikasi`
- * (riwayat di aplikasi) lalu dikirim sebagai push FCM.
+ * (riwayat di aplikasi) lalu dikirim sebagai push FCM. Kabar untuk akun
+ * yang belum atau tidak bisa masuk dikirim lewat email.
  */
 class Pemberitahu
 {
@@ -21,6 +23,12 @@ class Pemberitahu
     {
         $idPesanan = $pesanan?->id_pesanan;
         DB::afterCommit(fn () => $this->simpanDanKirim($idPenerima, $tipe, $judul, $isi, $idPesanan));
+    }
+
+    /** Kirim email ke pengguna; aturan transaksinya sama dengan [kirim]. */
+    public function email(int $idPenerima, string $subjek, string $isi): void
+    {
+        DB::afterCommit(fn () => KirimEmailNotifikasi::dispatchAfterResponse($idPenerima, $subjek, $isi));
     }
 
     private function simpanDanKirim(int $idPenerima, string $tipe, string $judul, string $isi, ?int $idPesanan): void

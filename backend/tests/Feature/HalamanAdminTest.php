@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\Admin\LayananController;
 use App\Models\Layanan;
 use App\Models\Pembayaran;
 use App\Models\Pengguna;
@@ -69,5 +70,22 @@ class HalamanAdminTest extends TestCase
             'admin.pengaduan', 'admin.ulasan', 'admin.pencairan'] as $rute) {
             $this->get(route($rute))->assertOk();
         }
+    }
+
+    public function test_admin_mengubah_potongan_platform_layanan(): void
+    {
+        $daftar = LayananController::daftarLayanan();
+        $this->assertSame(10.0, $daftar[0]['persentase_platform']);
+        $daftar[0]['persentase_platform'] = 12.5;
+        // Tanpa isian: nilai lama dipertahankan.
+        unset($daftar[1]['persentase_platform']);
+
+        $this->postJson(route('admin.layanan.sinkron'), ['layanan' => $daftar])
+            ->assertOk()->assertJsonPath('layanan.0.persentase_platform', 12.5);
+        $this->assertSame(12.5, (float) Layanan::find($daftar[0]['id'])->persentase_platform);
+        $this->assertSame(10.0, (float) Layanan::find($daftar[1]['id'])->persentase_platform);
+
+        $daftar[0]['persentase_platform'] = 101;
+        $this->postJson(route('admin.layanan.sinkron'), ['layanan' => $daftar])->assertStatus(422);
     }
 }

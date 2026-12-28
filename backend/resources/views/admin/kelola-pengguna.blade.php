@@ -31,6 +31,9 @@ function initKelolaPengguna() {
         previewDoc: null,
         showRejectModal: false,
         showRevokeModal: false,
+        showBlokirModal: false,
+        alasanBlokir: '',
+        menyimpanAkun: false,
 
         rejectPresets: [
             'Foto KTP buram, terpotong, atau NIK tidak terbaca jelas',
@@ -222,6 +225,40 @@ function initKelolaPengguna() {
             this.terapkan([this.selectedUser], 'menunggu', null, 'Pengajuan teknisi ' + this.selectedUser.nama + ' dibuka kembali untuk ditinjau ulang.', false);
         },
 
+        bukaModalBlokir() {
+            this.alasanBlokir = '';
+            this.showBlokirModal = true;
+        },
+
+        // Blokir atau buka blokir akun yang sedang dilihat.
+        ubahAkun(status) {
+            var self = this;
+            var user = this.selectedUser;
+            var alasan = this.alasanBlokir.trim();
+            if (status === 'diblokir' && alasan === '') {
+                window.adminToast('Alasan pemblokiran wajib diisi.', { tipe: 'error' });
+                return;
+            }
+            this.menyimpanAkun = true;
+            window.kirimAdmin('{{ route('admin.pengguna.akun') }}', { id: user.id, status: status, alasan: status === 'diblokir' ? alasan : null }).then(function (r) {
+                self.menyimpanAkun = false;
+                if (!r.ok) {
+                    window.adminToast((r.data && (r.data.pesan || r.data.message)) || 'Perubahan gagal disimpan.', { tipe: 'error' });
+                    return;
+                }
+                // selectedUser awal adalah salinan, jadi baris di daftar ikut diperbarui.
+                [user, self.users.find(function (u) { return u.id === user.id; })].forEach(function (u) {
+                    if (!u) { return; }
+                    u.status_akun = status;
+                    u.alasan_blokir = status === 'diblokir' ? alasan : null;
+                });
+                self.showBlokirModal = false;
+                self.tampilkanToast(status === 'diblokir'
+                    ? 'Akun ' + user.nama + ' diblokir dan dikeluarkan dari aplikasi.'
+                    : 'Blokir akun ' + user.nama + ' dibuka.', status === 'diblokir' ? 'warning' : 'success');
+            });
+        },
+
         waktuDaftar(teks) {
             var bulan = { jan: 0, feb: 1, mar: 2, apr: 3, mei: 4, jun: 5, jul: 6, agu: 7, sep: 8, okt: 9, nov: 10, des: 11 };
             var bagian = String(teks).split(' ');
@@ -240,7 +277,9 @@ function initKelolaPengguna() {
                 if (self.activeTabPeran === 'teknisi' && user.peran.toLowerCase() !== 'teknisi') return false;
                 if (self.activeTabPeran === 'pengguna' && user.peran.toLowerCase() !== 'pengguna') return false;
 
-                if (self.filterStatus !== 'semua' && user.status_verifikasi !== self.filterStatus) return false;
+                if (self.filterStatus === 'diblokir') {
+                    if (user.status_akun !== 'diblokir') return false;
+                } else if (self.filterStatus !== 'semua' && user.status_verifikasi !== self.filterStatus) return false;
 
                 if (self.searchQuery.trim() !== '') {
                     var q = self.searchQuery.toLowerCase();
@@ -335,6 +374,7 @@ function initKelolaPengguna() {
                             <option value="menunggu">Menunggu Verifikasi</option>
                             <option value="terverifikasi">Terverifikasi</option>
                             <option value="ditolak">Ditolak</option>
+                            <option value="diblokir">Akun Diblokir</option>
                         </select>
                         <div class="absolute inset-y-0 right-0 flex items-center pr-2.5 pointer-events-none text-slate-500">
                             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -430,6 +470,7 @@ function initKelolaPengguna() {
                                         <div>
                                             <div class="flex items-center gap-1.5">
                                                 <p class="font-bold text-slate-800 whitespace-nowrap" x-text="user.nama"></p>
+                                                <span x-show="user.status_akun === 'diblokir'" class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-xs font-semibold">Diblokir</span>
                                             </div>
                                             <p class="text-xs text-slate-500 font-medium whitespace-nowrap"><span :class="user.peran === 'Teknisi' ? 'text-brand-dark font-semibold' : ''" x-text="user.peran"></span><span x-text="' · ' + user.id"></span></p>
                                         </div>
@@ -622,7 +663,7 @@ function initKelolaPengguna() {
                             <div class="flex-1">
                                 <div class="flex items-center justify-between">
                                     <p class="text-xs font-bold text-emerald-900">Teknisi Terverifikasi</p>
-                                    <span class="text-xs text-emerald-700 font-medium">Akun Aktif</span>
+                                    <span class="text-xs text-emerald-700 font-medium" x-text="selectedUser.status_akun === 'diblokir' ? 'Akun Diblokir' : 'Akun Aktif'"></span>
                                 </div>
                                 <p class="text-xs text-emerald-800 mt-0.5 leading-snug">Seluruh berkas identitas &amp; keahlian telah disetujui. Teknisi dapat menerima order servis AC.</p>
                             </div>
@@ -725,7 +766,7 @@ function initKelolaPengguna() {
                                 <svg class="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                                 </svg>
-                                <span>Teknisi Telah Terverifikasi &amp; Aktif</span>
+                                <span x-text="selectedUser.status_akun === 'diblokir' ? 'Teknisi Terverifikasi, Akun Diblokir' : 'Teknisi Telah Terverifikasi & Aktif'"></span>
                             </div>
                             <button @click="cabutVerifikasi()"
                                     class="w-full py-2 text-center text-xs font-semibold text-slate-500 hover:text-rose-600 hover:underline transition-all">
@@ -751,8 +792,62 @@ function initKelolaPengguna() {
 
             </div>
 
+            <!-- AKSES AKUN: blokir / buka blokir (pelanggan & teknisi) -->
+            <div class="mt-5 pt-4 border-t border-line">
+                <p class="text-xs font-bold text-navy mb-1.5">Akses Akun</p>
+                <template x-if="selectedUser.status_akun === 'diblokir'">
+                    <div class="space-y-2">
+                        <div class="bg-rose-50 border border-rose-200 p-3 rounded-lg text-xs text-rose-800">
+                            <p class="font-bold text-rose-900">Akun diblokir</p>
+                            <p class="mt-0.5 leading-snug break-words" x-text="selectedUser.alasan_blokir || 'Tanpa alasan tercatat.'"></p>
+                        </div>
+                        <button type="button" @click="ubahAkun('aktif')" :disabled="menyimpanAkun"
+                                class="w-full py-2.5 px-3 rounded-lg border border-brand text-brand-dark font-bold text-xs hover:bg-brand-50 transition-colors disabled:opacity-50">
+                            Buka Blokir
+                        </button>
+                    </div>
+                </template>
+                <template x-if="selectedUser.status_akun !== 'diblokir'">
+                    <button type="button" @click="bukaModalBlokir()"
+                            class="w-full py-2.5 px-3 rounded-lg border border-rose-300 text-rose-600 font-bold text-xs hover:bg-rose-50 transition-colors">
+                        Blokir Akun
+                    </button>
+                </template>
+            </div>
+
         </div>
 
+    </div>
+
+    <!-- ===================== MODAL BLOKIR AKUN ===================== -->
+    <div x-show="showBlokirModal"
+         x-transition.opacity
+         @keydown.escape.window="showBlokirModal = false"
+         class="fixed inset-0 z-50 flex items-center justify-center bg-navy/60 p-4"
+         style="display: none;">
+        <div @click.away="showBlokirModal = false" role="dialog" aria-modal="true" aria-labelledby="judul-blokir"
+             class="bg-white rounded-lg max-w-md w-full overflow-hidden shadow-lg border border-line">
+            <div class="bg-rose-600 text-white p-4">
+                <h3 id="judul-blokir" class="text-sm font-bold">Blokir Akun</h3>
+            </div>
+            <div class="p-5 text-xs text-slate-700">
+                <p class="font-bold text-navy mb-1">Blokir <span class="text-rose-600" x-text="selectedUser.nama"></span>?</p>
+                <p class="text-slate-600 mb-4 leading-snug">
+                    Pengguna langsung keluar dari aplikasi dan tidak bisa masuk lagi. Jadwal servis yang belum dimulai
+                    dibatalkan dan tidak kembali walau blokir dibuka.
+                </p>
+                <label for="alasan-blokir" class="block font-bold text-slate-700 mb-1">Alasan (dikirim ke pengguna):</label>
+                <textarea id="alasan-blokir" x-model="alasanBlokir" rows="3" maxlength="500"
+                          placeholder="Contoh: Meminta pembayaran di luar aplikasi"
+                          class="w-full p-2.5 border border-slate-400 rounded-lg text-sm focus:ring-1 focus:ring-rose-500 focus:outline-none"></textarea>
+                <div class="mt-5 flex justify-end gap-2.5 border-t border-line pt-3">
+                    <button type="button" @click="showBlokirModal = false"
+                            class="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition-colors">Batal</button>
+                    <button type="button" @click="ubahAkun('diblokir')" :disabled="menyimpanAkun || alasanBlokir.trim() === ''"
+                            class="px-5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold transition-colors disabled:opacity-40 disabled:cursor-not-allowed">Blokir Akun</button>
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- ===================== 1. MODAL PREVIEW DOKUMEN REALISTIS ===================== -->

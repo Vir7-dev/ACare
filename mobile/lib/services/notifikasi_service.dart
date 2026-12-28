@@ -16,7 +16,7 @@ enum TipeNotifikasi {
     'pelunasan_batal' ||
     'pencairan' => pembayaran,
     'refund' || 'tanpa_teknisi' => refund,
-    null || '' => sistem,
+    'verifikasi' || null || '' => sistem,
     _ => pesanan,
   };
 }

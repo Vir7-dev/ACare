@@ -7,6 +7,8 @@ use App\Models\DokumenVerifikasi;
 use App\Models\Pengguna;
 use App\Models\Pesanan;
 use App\Models\Teknisi;
+use App\Services\BlokirAkun;
+use App\Services\Pemberitahu;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -127,6 +129,8 @@ class PenggunaController extends Controller
                 'alamat' => $alamat,
                 'peran' => self::formatLabelPeran((string) $u->role),
                 'status_verifikasi' => $statusVerifikasi,
+                'status_akun' => $u->status_akun,
+                'alasan_blokir' => $u->alasan_blokir,
                 'tanggal_daftar' => self::formatTanggalWaktu($dibuat),
                 'sejak_tanggal' => self::formatTanggalWaktu($dibuat),
                 'kendaraan' => $kendaraan,
@@ -185,7 +189,7 @@ class PenggunaController extends Controller
         }
 
         $adminId = session('admin_id')
-            ?? \App\Models\Pengguna::query()->where('role', Pengguna::ROLE_ADMIN)->value('id_pengguna');
+            ?? Pengguna::query()->where('role', Pengguna::ROLE_ADMIN)->value('id_pengguna');
         $waktuSekarang = now();
 
         foreach ($data['perubahan'] as $ubah) {
@@ -196,6 +200,7 @@ class PenggunaController extends Controller
             }
 
             $statusBaru = $ubah['status'];
+            $statusLama = $teknisi->status_verifikasi;
             $teknisi->status_verifikasi = $statusBaru;
             $teknisi->diverifikasi_oleh = $adminId;
             $teknisi->diverifikasi_pada = $waktuSekarang;
@@ -207,9 +212,63 @@ class PenggunaController extends Controller
             }
 
             $teknisi->save();
+            if ($statusBaru !== $statusLama) {
+                $this->beritahuHasilVerifikasi($teknisi);
+            }
         }
 
         return response()->json(['ok' => true, 'menunggu' => count(self::teknisiMenunggu())]);
+    }
+
+    /**
+     * Teknisi yang belum terverifikasi tidak bisa masuk aplikasi, jadi
+     * kabarnya dikirim lewat email. Notifikasi di aplikasi dicatat juga
+     * saat disetujui supaya terlihat setelah masuk.
+     */
+    private function beritahuHasilVerifikasi(Teknisi $teknisi): void
+    {
+        [$judul, $isi] = match ($teknisi->status_verifikasi) {
+            'terverifikasi' => ['Akun teknisi Anda terverifikasi',
+                'Dokumen Anda sudah diperiksa dan disetujui. Silakan masuk ke aplikasi dan aktifkan status Online untuk menerima pesanan.'],
+            'ditolak' => ['Pendaftaran teknisi ditolak',
+                'Pendaftaran Anda sebagai teknisi ACare belum bisa disetujui. Alasan: '.$teknisi->alasan_penolakan],
+            default => ['Pendaftaran teknisi ditinjau ulang',
+                'Admin sedang meninjau ulang data Anda. Kami akan mengirim email setelah pemeriksaan selesai.'],
+        };
+
+        $pemberitahu = app(Pemberitahu::class);
+        $pemberitahu->email($teknisi->id_pengguna, $judul, $isi);
+        if ($teknisi->isTerverifikasi()) {
+            $pemberitahu->kirim($teknisi->id_pengguna, 'verifikasi', $judul, 'Aktifkan status Online untuk mulai menerima pesanan.');
+        }
+    }
+
+    /** Blokir atau buka blokir akun pelanggan/teknisi. */
+    public function ubahAkun(Request $request, BlokirAkun $blokir): JsonResponse
+    {
+        $data = $request->validate([
+            'id' => ['required', 'integer'],
+            'status' => ['required', 'in:aktif,diblokir'],
+            'alasan' => ['required_if:status,diblokir', 'nullable', 'string', 'max:500'],
+        ], [
+            'alasan.required_if' => 'Alasan pemblokiran wajib diisi.',
+            'alasan.max' => 'Alasan maksimal 500 karakter.',
+        ]);
+
+        $pengguna = Pengguna::query()
+            ->whereIn('role', [Pengguna::ROLE_PELANGGAN, Pengguna::ROLE_TEKNISI])
+            ->find($data['id']);
+        if (! $pengguna) {
+            return response()->json(['pesan' => 'Pengguna tidak ditemukan.'], 404);
+        }
+
+        $galat = $data['status'] === 'diblokir'
+            ? $blokir->blokir($pengguna, trim($data['alasan']))
+            : $blokir->buka($pengguna);
+
+        return $galat === null
+            ? response()->json(['ok' => true])
+            : response()->json(['pesan' => $galat], 422);
     }
 
     /**

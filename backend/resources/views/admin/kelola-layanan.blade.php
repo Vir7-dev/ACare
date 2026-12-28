@@ -12,7 +12,7 @@ function initKelolaLayanan() {
         showDeleteModal: false,
         deleteTarget: null,
         editMode: false,
-        form: { nama: '', harga: '', durasi: '', deskripsi: '', status: 'Aktif' },
+        form: { nama: '', harga: '', durasi: '', persentase_platform: 10, deskripsi: '', status: 'Aktif' },
         layanan: {!! json_encode($layanan) !!},
         errors: {},
         urutKolom: 'nama',
@@ -73,6 +73,10 @@ function initKelolaLayanan() {
             if (!(durasi > 0)) {
                 galat.durasi = 'Estimasi durasi (menit) wajib diisi dan lebih dari 0.';
             }
+            var potongan = String(this.form.persentase_platform).trim();
+            if (potongan === '' || !(Number(potongan) >= 0 && Number(potongan) <= 100)) {
+                galat.persentase_platform = 'Potongan platform wajib diisi, antara 0 dan 100.';
+            }
             this.errors = galat;
             return Object.keys(galat).length === 0;
         },
@@ -89,6 +93,7 @@ function initKelolaLayanan() {
                 harga_min: hargaAngka,
                 harga_max: hargaAngka,
                 durasi: durasiAngka,
+                persentase_platform: Number(this.form.persentase_platform),
                 estimasi_durasi: durasiAngka
             });
             var daftar = JSON.parse(JSON.stringify(this.layanan));
@@ -175,7 +180,7 @@ function initKelolaLayanan() {
         openAdd() {
             this.editMode = false;
             this.errors = {};
-            this.form = { nama: '', harga: '', durasi: '', deskripsi: '', status: 'Aktif' };
+            this.form = { nama: '', harga: '', durasi: '', persentase_platform: 10, deskripsi: '', status: 'Aktif' };
             this.showModal = true;
         },
 
@@ -406,6 +411,13 @@ function initKelolaLayanan() {
                             class="w-full px-3 py-2.5 bg-slate-50 border border-line rounded-lg text-sm font-medium text-slate-800 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand">
                         <p x-show="errors.durasi" x-text="errors.durasi" class="mt-1 text-xs font-semibold text-rose-600" style="display: none;"></p>
                     </div>
+                </div>
+                <div>
+                    <label for="persentase-platform" class="block text-xs font-bold text-slate-700 mb-1.5">Potongan Platform (%)</label>
+                    <input id="persentase-platform" type="number" min="0" max="100" step="0.01" x-model="form.persentase_platform" placeholder="10"
+                        class="w-full px-3 py-2.5 bg-slate-50 border border-line rounded-lg text-sm font-medium text-slate-800 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand">
+                    <p class="mt-1 text-xs text-slate-500">Hanya berlaku untuk pesanan baru. Pesanan yang sudah dibuat tidak berubah.</p>
+                    <p x-show="errors.persentase_platform" x-text="errors.persentase_platform" class="mt-1 text-xs font-semibold text-rose-600" style="display: none;"></p>
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1.5">Deskripsi</label>

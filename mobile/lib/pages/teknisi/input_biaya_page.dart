@@ -114,7 +114,7 @@ class _InputBiayaPageState extends State<InputBiayaPage>
     final kerja = _kerja;
     final ongkosAwal = kerja?.pesanan.ongkosAwal ?? 0;
     final total = ongkosAwal + _subtotal;
-    final komisi = TeknisiService.hitungKomisi(total);
+    final komisi = kerja?.pesanan.hitungKomisi(total) ?? 0;
 
     return Scaffold(
       backgroundColor: AppColors.latar,
@@ -246,7 +246,7 @@ class _InputBiayaPageState extends State<InputBiayaPage>
                     ),
                     child: _Baris(
                       'Estimasi komisi Anda (potongan platform '
-                      '${TeknisiService.persentasePlatform}%)',
+                      '${kerja?.pesanan.labelPotongan ?? ''})',
                       rupiah(komisi),
                       tebal: true,
                     ),
