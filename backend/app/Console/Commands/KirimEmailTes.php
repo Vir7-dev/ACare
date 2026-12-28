@@ -33,7 +33,9 @@ class KirimEmailTes extends Command
             Mail::to($email)->send(new NotifikasiAcareMail('Tester', 'Konfigurasi SMTP ACare berhasil.'));
         } catch (Throwable $e) {
             $this->error('Email gagal dikirim (mailer: '.config('mail.default').'): '.$e->getMessage());
-            $this->line('Periksa MAIL_HOST, MAIL_PORT, MAIL_USERNAME, dan MAIL_PASSWORD di .env.');
+            $this->line(config('mail.default') === 'brevo'
+                ? 'Periksa BREVO_API_KEY dan MAIL_FROM_ADDRESS (harus pengirim yang sudah diverifikasi di Brevo).'
+                : 'Periksa MAIL_HOST, MAIL_PORT, MAIL_USERNAME, dan MAIL_PASSWORD di .env.');
 
             return self::FAILURE;
         }

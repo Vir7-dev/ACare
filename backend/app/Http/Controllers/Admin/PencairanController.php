@@ -7,9 +7,11 @@ use App\Models\Pembayaran;
 use App\Models\PengajuanDana;
 use App\Models\Pengguna;
 use App\Models\Pesanan;
+use App\Models\Teknisi;
 use App\Services\Pemberitahu;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +27,14 @@ class PencairanController extends Controller
         'Disetujui' => ['Selesai Ditransfer', 'Ditolak'],
         'Selesai Ditransfer' => [],
         'Ditolak' => [],
+    ];
+
+    /** Tombol Batalkan setelah salah klik. Uang yang sudah ditransfer tidak bisa ditarik lagi. */
+    private const ALUR_PULIH = [
+        'Menunggu' => [],
+        'Disetujui' => ['Menunggu'],
+        'Selesai Ditransfer' => [],
+        'Ditolak' => ['Menunggu', 'Disetujui'],
     ];
 
     private static function keStatusDb(string $labelStatus): string
@@ -156,104 +166,117 @@ class PencairanController extends Controller
         ]);
 
         $pulihkan = (bool) ($data['pulihkan'] ?? false);
-        $ids = collect($data['perubahan'])->pluck('id')->map(fn ($v) => (int) $v)->unique()->values();
-        $pengajuanMap = PengajuanDana::query()
-            ->whereIn('id_pengajuan', $ids)
-            ->get()
-            ->keyBy('id_pengajuan');
-
-        foreach ($data['perubahan'] as $ubah) {
-            $idPengajuan = (int) $ubah['id'];
-            /** @var PengajuanDana|null $item */
-            $item = $pengajuanMap->get($idPengajuan);
-            if (! $item) {
-                return response()->json(['pesan' => 'Pengajuan tidak ditemukan.'], 404);
-            }
-            if ($pulihkan) {
-                continue;
-            }
-            $dari = self::keLabelStatus($item->status);
-            if (! in_array($ubah['status'], self::ALUR[$dari], true)) {
-                return response()->json(['pesan' => 'Pengajuan '.$idPengajuan.' tidak bisa diubah dari '.$dari.' ke '.$ubah['status'].'.'], 422);
-            }
-            if ($ubah['status'] === 'Ditolak' && trim((string) ($ubah['alasan'] ?? '')) === '') {
-                return response()->json(['pesan' => 'Alasan penolakan wajib diisi.'], 422);
-            }
-            if ($ubah['status'] === 'Selesai Ditransfer' && trim((string) ($ubah['referensi'] ?? '')) === '') {
-                return response()->json(['pesan' => 'Referensi transfer wajib diisi.'], 422);
-            }
-        }
-
         $adminId = session('admin_id')
             ?? Pengguna::query()->where('role', Pengguna::ROLE_ADMIN)->value('id_pengguna');
-        $sekarang = now();
 
-        $hasil = [];
-        foreach ($data['perubahan'] as $ubah) {
-            $idPengajuan = (int) $ubah['id'];
-            /** @var PengajuanDana|null $item */
-            $item = $pengajuanMap->get($idPengajuan);
-            if (! $item) {
-                continue;
+        // Semua atau tidak sama sekali. Tiap baris dikunci supaya dua Admin
+        // tidak memproses pengajuan yang sama bersamaan.
+        $hasil = DB::transaction(function () use ($data, $pulihkan, $adminId): array {
+            $hasil = [];
+            foreach ($data['perubahan'] as $ubah) {
+                $item = PengajuanDana::query()->lockForUpdate()->find((int) $ubah['id']);
+                if (! $item) {
+                    $this->tolak('Pengajuan tidak ditemukan.', 404);
+                }
+                $this->periksaPerubahan($item, $ubah, $pulihkan);
+                $hasil[(string) $item->id_pengajuan] = $this->terapkan($item, $ubah, (int) $adminId);
             }
 
-            $statusDb = self::keStatusDb($ubah['status']);
-            $item->status = $statusDb;
-            $item->id_admin = $adminId;
-            $item->diproses_pada = $sekarang;
-
-            $statusLama = $item->getOriginal('status');
-            if ($statusDb === 'ditolak') {
-                $item->alasan_penolakan = trim((string) ($ubah['alasan'] ?? ''));
-            } elseif ($statusDb === 'menunggu') {
-                $item->alasan_penolakan = null;
-                $item->diproses_pada = null;
-            } else {
-                $item->alasan_penolakan = null;
-            }
-            $item->referensi_transfer = $statusDb === 'selesai_ditransfer'
-                ? (trim((string) ($ubah['referensi'] ?? '')) ?: $item->referensi_transfer)
-                : null;
-
-            DB::transaction(function () use ($item, $statusLama, $statusDb): void {
-                $item->save();
-                $this->sesuaikanPembayaranRefund($item, $statusLama, $statusDb);
-            });
-            if ($statusLama !== $statusDb) {
-                $this->beritahuPemohon($item);
-            }
-
-            $statusLabel = self::keLabelStatus($item->status);
-            $referensiInput = trim((string) ($ubah['referensi'] ?? ''));
-
-            $hasil[(string) $idPengajuan] = [
-                'status' => $statusLabel,
-                'alasan' => $statusLabel === 'Ditolak' ? $item->alasan_penolakan : null,
-                'referensi' => $statusLabel === 'Selesai Ditransfer' ? ($item->referensi_transfer ?: ($referensiInput !== '' ? $referensiInput : null)) : null,
-                'waktu_transfer' => $statusLabel === 'Selesai Ditransfer' ? self::formatWaktuTransfer($item->diproses_pada) : null,
-            ];
-        }
+            return $hasil;
+        });
 
         return response()->json(['ok' => true, 'menunggu' => self::jumlahMenunggu(), 'catatan' => $hasil]);
     }
 
-    /**
-     * Refund selesai ditransfer: pembayaran tertahan pesanan itu menjadi
-     * `dikembalikan`; bila dipulihkan dari selesai, kembali `tertahan`.
-     */
-    private function sesuaikanPembayaranRefund(PengajuanDana $item, ?string $lama, string $baru): void
+    /** @param  array<string, mixed>  $ubah */
+    private function periksaPerubahan(PengajuanDana $item, array $ubah, bool $pulihkan): void
     {
-        if ($item->jenis !== PengajuanDana::REFUND || ! $item->id_pesanan || $lama === $baru) {
+        $dari = self::keLabelStatus($item->status);
+        $alur = $pulihkan ? self::ALUR_PULIH : self::ALUR;
+        if (! in_array($ubah['status'], $alur[$dari], true)) {
+            $this->tolak($dari === 'Selesai Ditransfer'
+                ? 'Pengajuan '.$item->id_pengajuan.' sudah selesai ditransfer dan tidak bisa diubah lagi.'
+                : 'Pengajuan '.$item->id_pengajuan.' tidak bisa diubah dari '.$dari.' ke '.$ubah['status'].'.');
+        }
+        if ($ubah['status'] === 'Ditolak' && trim((string) ($ubah['alasan'] ?? '')) === '') {
+            $this->tolak('Alasan penolakan wajib diisi.');
+        }
+        if ($ubah['status'] === 'Selesai Ditransfer' && trim((string) ($ubah['referensi'] ?? '')) === '') {
+            $this->tolak('Referensi transfer wajib diisi.');
+        }
+        if ($dari === 'Ditolak' && ! $this->danaMasihAda($item)) {
+            $this->tolak('Pengajuan '.$item->id_pengajuan.' tidak bisa dipulihkan karena dananya sudah diajukan lagi.');
+        }
+    }
+
+    /**
+     * Setelah ditolak, pemohon bisa mengajukan ulang dana yang sama.
+     * Penolakannya tidak boleh dipulihkan lagi supaya dana tidak keluar dua kali.
+     */
+    private function danaMasihAda(PengajuanDana $item): bool
+    {
+        if ($item->jenis === PengajuanDana::REFUND) {
+            return ! PengajuanDana::query()
+                ->where('jenis', PengajuanDana::REFUND)
+                ->where('id_pesanan', $item->id_pesanan)
+                ->whereKeyNot($item->id_pengajuan)
+                ->where('status', '!=', 'ditolak')
+                ->exists();
+        }
+        // Kunci yang sama dengan pengajuan pencairan dari aplikasi.
+        $teknisi = Teknisi::query()->whereKey($item->id_pemohon)->lockForUpdate()->first();
+
+        return $teknisi !== null && $teknisi->saldo() >= (float) $item->nominal;
+    }
+
+    /**
+     * @param  array<string, mixed>  $ubah
+     * @return array<string, mixed>
+     */
+    private function terapkan(PengajuanDana $item, array $ubah, int $adminId): array
+    {
+        $statusDb = self::keStatusDb($ubah['status']);
+        $item->status = $statusDb;
+        $item->id_admin = $adminId;
+        $item->diproses_pada = $statusDb === 'menunggu' ? null : now();
+        $item->alasan_penolakan = $statusDb === 'ditolak' ? trim((string) $ubah['alasan']) : null;
+        $item->referensi_transfer = $statusDb === 'selesai_ditransfer' ? trim((string) $ubah['referensi']) : null;
+        $item->save();
+
+        if ($statusDb === 'selesai_ditransfer') {
+            $this->tandaiDikembalikan($item);
+        }
+        $this->beritahuPemohon($item);
+
+        return [
+            'status' => $ubah['status'],
+            'alasan' => $item->alasan_penolakan,
+            'referensi' => $item->referensi_transfer,
+            'waktu_transfer' => $statusDb === 'selesai_ditransfer' ? self::formatWaktuTransfer($item->diproses_pada) : null,
+        ];
+    }
+
+    /**
+     * Refund selesai ditransfer: dana tertahan yang termasuk pengajuan ini
+     * menjadi `dikembalikan`. Pembayaran yang masuk setelah pengajuan dibuat
+     * tidak ikut, karena nominalnya belum dihitung.
+     */
+    private function tandaiDikembalikan(PengajuanDana $item): void
+    {
+        if ($item->jenis !== PengajuanDana::REFUND || ! $item->id_pesanan) {
             return;
         }
-        $pembayaran = Pembayaran::query()->where('id_pesanan', $item->id_pesanan);
-        if ($baru === 'selesai_ditransfer') {
-            $pembayaran->where('status_pembayaran', Pembayaran::TERTAHAN)
-                ->update(['status_pembayaran' => Pembayaran::DIKEMBALIKAN]);
-        } elseif ($lama === 'selesai_ditransfer') {
-            $pembayaran->where('status_pembayaran', Pembayaran::DIKEMBALIKAN)
-                ->update(['status_pembayaran' => Pembayaran::TERTAHAN]);
-        }
+        Pembayaran::query()->where('id_pesanan', $item->id_pesanan)
+            ->where('status_pembayaran', Pembayaran::TERTAHAN)
+            ->where(fn ($q) => $q->whereNull('waktu_pembayaran')
+                ->orWhere('waktu_pembayaran', '<=', $item->dibuat_pada))
+            ->update(['status_pembayaran' => Pembayaran::DIKEMBALIKAN]);
+    }
+
+    /** Hentikan dan batalkan seluruh perubahan dalam permintaan ini. */
+    private function tolak(string $pesan, int $status = 422): never
+    {
+        throw new HttpResponseException(response()->json(['pesan' => $pesan], $status));
     }
 
     /** Beri tahu teknisi/pelanggan bahwa pengajuannya diproses Admin. */

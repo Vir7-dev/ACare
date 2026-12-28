@@ -19,6 +19,10 @@ class Pesanan {
   /// yang belum dibayar tidak punya dana untuk dikembalikan.
   final bool danaTertahan;
 
+  /// Dana tertahan yang bisa diajukan refund (dari server). Pada pesanan
+  /// selesai berarti kelebihan bayar.
+  final int nominalTertahan;
+
   /// Rating ulasan pelanggan (1-5); `null` bila belum diulas.
   final int? ratingUlasan;
 
@@ -55,6 +59,7 @@ class Pesanan {
     required this.status,
     this.alasanBatal,
     this.danaTertahan = true,
+    this.nominalTertahan = 0,
     this.ratingUlasan,
     this.idLokasi,
     this.jenisAc = 'split',
@@ -77,7 +82,10 @@ class Pesanan {
         DateTime.now();
     final pembayaran = (j['pembayaran'] as List? ?? const [])
         .cast<Map<String, dynamic>>();
-    final tertahan = pembayaran.where((p) => p['status'] == 'tertahan');
+    int jumlah(Set<String> status) => pembayaran
+        .where((p) => status.contains(p['status']))
+        .fold(0, (a, p) => a + ((p['jumlah'] as num?)?.toInt() ?? 0));
+    final tertahan = jumlah({'tertahan'});
     final unit = (j['jumlah_unit'] as num?)?.toInt() ?? 1;
     final pk = (j['pk'] as num?)?.toDouble();
     final merek = (j['merek'] as String?)?.trim();
@@ -100,16 +108,14 @@ class Pesanan {
       namaTeknisi:
           (j['teknisi'] as Map<String, dynamic>?)?['nama'] as String? ?? '-',
       totalBiaya: batal
-          ? tertahan.fold(
-              0,
-              (a, p) => a + ((p['jumlah'] as num?)?.toInt() ?? 0),
-            )
+          ? jumlah({'tertahan', 'dikembalikan'})
           : ((j['biaya'] as Map<String, dynamic>?)?['total'] as num?)
                     ?.toInt() ??
                 0,
       status: batal ? StatusPesanan.dibatalkan : StatusPesanan.selesai,
       alasanBatal: j['alasan_pembatalan'] as String?,
-      danaTertahan: tertahan.isNotEmpty,
+      danaTertahan: tertahan > 0,
+      nominalTertahan: tertahan,
       ratingUlasan: ((j['ulasan'] as Map?)?['rating'] as num?)?.toInt(),
       idLokasi: (j['alamat'] as Map?)?['id'] as int?,
       jenisAc: j['jenis_ac'] as String? ?? 'split',

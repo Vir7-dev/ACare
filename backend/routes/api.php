@@ -29,12 +29,13 @@ Route::middleware('throttle:10,1')->group(function () {
     Route::post('/lupa-kata-sandi', [LupaKataSandiController::class, 'minta'])->name('api.lupa-kata-sandi');
     Route::post('/lupa-kata-sandi/atur-ulang', [LupaKataSandiController::class, 'aturUlang'])->name('api.lupa-kata-sandi.atur-ulang');
 });
-Route::post('/masuk', [AutentikasiController::class, 'masuk'])->name('api.masuk');
+// Percobaan salah per email dikunci di controller; ini batas umum per IP.
+Route::post('/masuk', [AutentikasiController::class, 'masuk'])->middleware('throttle:api')->name('api.masuk');
 
 // Dipanggil server Xendit; diamankan dengan header x-callback-token.
 Route::post('/xendit/webhook', XenditWebhookController::class)->name('api.xendit.webhook');
 
-Route::middleware(['auth:sanctum', 'akun.aktif'])->group(function () {
+Route::middleware(['auth:sanctum', 'throttle:api', 'akun.aktif'])->group(function () {
     Route::post('/keluar', [AutentikasiController::class, 'keluar'])->name('api.keluar');
 
     Route::get('/saya', [ProfilController::class, 'tampil'])->name('api.saya');

@@ -31,7 +31,7 @@ void main() {
     s.tambahRiwayat(
       layanan: 'Service AC',
       status: 'dibatalkan',
-      statusBayar: 'tertahan',
+      statusBayar: 'dikembalikan',
       alasan: 'Tidak ada teknisi yang menerima dalam batas waktu',
     ); // #AC-000101
     s.tambahRiwayat(
@@ -131,6 +131,35 @@ void main() {
           as Map)['status'],
       'menunggu',
     );
+  });
+
+  testWidgets('Pesanan selesai yang kelebihan bayar bisa diajukan refund', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    s0().tambahRiwayat(layanan: 'Service AC', status: 'selesai');
+    s0().tambahRiwayat(layanan: 'Cuci AC', status: 'selesai', total: 75000);
+    // Pesanan pertama terbayar dua kali lewat metode berbeda.
+    (s0().pesanan.first['pembayaran'] as List).add({
+      'id': 5000,
+      'jenis': 'awal',
+      'status': 'tertahan',
+      'jumlah': 100000,
+    });
+    await ServerPalsu.masukPelanggan();
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: RiwayatPesananPage())),
+    );
+    await tester.pumpAndSettle();
+
+    // Hanya kartu yang kelebihan bayar yang menampilkannya.
+    expect(find.textContaining('Kelebihan bayar'), findsOneWidget);
+    await tester.tap(find.text('Ajukan Refund'));
+    await tester.pumpAndSettle();
+    expect(find.text('Alasan: Kelebihan pembayaran'), findsOneWidget);
+    expect(find.textContaining('100.000'), findsOneWidget);
   });
 
   testWidgets('Detail pembatalan menampilkan tujuan dan status refund', (

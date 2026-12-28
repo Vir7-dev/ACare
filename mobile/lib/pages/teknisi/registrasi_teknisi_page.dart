@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../widgets/pratinjau_gambar.dart';
+import '../../widgets/dokumen_ketentuan.dart' show catatanDemo;
 import '../../widgets/hanya_angka.dart';
 
 import '../../services/api_client.dart';
@@ -851,7 +852,7 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage>
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Text(
-                  'Informasi berikut merupakan contoh struktur dokumen. Sesuaikan isi final dengan kebijakan resmi ACare sebelum aplikasi digunakan.',
+                  catatanDemo,
                   style: TextStyle(
                     fontSize: 11,
                     color: AppColors.teksSamar,
@@ -903,7 +904,7 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage>
         '2. Penggunaan data. Data digunakan untuk memproses pendaftaran, memverifikasi identitas dan dokumen, mengelola akun teknisi, serta mendukung operasional layanan.',
         '3. Perlindungan data. Data pribadi harus dikelola secara aman dan hanya diakses oleh pihak yang memiliki kewenangan sesuai kebutuhan operasional dan ketentuan yang berlaku.',
         '4. Hak pengguna. Teknisi dapat menghubungi pengelola ACare untuk meminta informasi mengenai data yang diproses atau menyampaikan permintaan terkait data pribadinya.',
-        '5. Kontak. Tambahkan alamat email atau kanal resmi ACare untuk pertanyaan dan permintaan terkait privasi sebelum kebijakan ini dipublikasikan.',
+        '5. Kontak. Pertanyaan dan permintaan terkait data pribadi dapat disampaikan lewat Pusat Bantuan di aplikasi.',
       ],
     );
   }

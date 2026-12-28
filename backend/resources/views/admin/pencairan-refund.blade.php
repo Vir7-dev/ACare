@@ -128,7 +128,10 @@ function initPencairan() {
                 var pesan = daftarUbah.length === 1
                     ? 'Pengajuan ' + daftarUbah[0].id + ' ' + pesanSelesai + '.'
                     : daftarUbah.length + ' pengajuan ' + pesanSelesai + '.';
-                window.adminToast(pesan, { batal: function () { self.pulihkan(sebelum); } });
+                // Uang yang sudah ditransfer tidak bisa dibatalkan lagi.
+                window.adminToast(pesan, statusBaru === 'Selesai Ditransfer'
+                    ? {}
+                    : { batal: function () { self.pulihkan(sebelum); } });
             });
         },
 
@@ -140,7 +143,7 @@ function initPencairan() {
                     window.setLencana('pencairan', r.data.menunggu);
                     window.adminToast('Perubahan dibatalkan.');
                 } else {
-                    window.adminToast('Pembatalan gagal. Muat ulang halaman.', { tipe: 'error' });
+                    window.adminToast((r.data && r.data.pesan) || 'Pembatalan gagal. Muat ulang halaman.', { tipe: 'error' });
                 }
             });
         },

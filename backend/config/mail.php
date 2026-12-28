@@ -65,6 +65,11 @@ return [
             'transport' => 'resend',
         ],
 
+        // Email lewat HTTPS, untuk hosting yang memblokir SMTP (misal Railway).
+        'brevo' => [
+            'transport' => 'brevo',
+        ],
+
         'sendmail' => [
             'transport' => 'sendmail',
             'path' => env('MAIL_SENDMAIL_PATH', '/usr/sbin/sendmail -bs -i'),

@@ -9,8 +9,8 @@ import '../../theme/app_colors.dart';
 import '../../widgets/validasi_form.dart';
 import '../../widgets/indikator_tombol.dart';
 
-/// Pelanggan mengajukan pengembalian biaya awal yang tertahan karena
-/// pesanan dibatalkan (UC-17). Dana ditransfer manual oleh Admin ke
+/// Pelanggan mengajukan pengembalian dana yang tertahan karena pesanan
+/// dibatalkan (UC-17) atau tagihan terbayar dua kali. Dana ditransfer manual oleh Admin ke
 /// rekening bank atau e-wallet, bukan ke saldo aplikasi.
 class AjukanRefundPage extends StatefulWidget {
   final Pesanan pesanan;
@@ -97,7 +97,7 @@ class _AjukanRefundPageState extends State<AjukanRefundPage>
                   const SizedBox(height: 6),
                   Text('Dana yang dikembalikan', style: _kecil),
                   Text(
-                    rupiah(p.totalBiaya),
+                    rupiah(p.nominalTertahan),
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
@@ -105,7 +105,10 @@ class _AjukanRefundPageState extends State<AjukanRefundPage>
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Text('Alasan: ${p.alasanBatal ?? '-'}', style: _kecil),
+                  Text(
+                    'Alasan: ${p.alasanBatal ?? 'Kelebihan pembayaran'}',
+                    style: _kecil,
+                  ),
                 ],
               ),
             ),

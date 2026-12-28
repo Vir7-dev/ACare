@@ -11,19 +11,20 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 /*
-| Batas waktu pesanan (tawaran 30 detik, persetujuan biaya 5 menit,
-| pencarian 15 menit) juga diperiksa setiap ada permintaan API. Perintah ini
+| Batas waktu pesanan (bayar biaya awal 60 menit, tawaran 30 detik,
+| persetujuan biaya 5 menit, pencarian 15 menit) juga diperiksa setiap ada permintaan API. Perintah ini
 | cadangan untuk pesanan yang tidak sedang dibuka siapa pun.
 */
 Artisan::command('pesanan:proses', function (AlurPesanan $alur) {
     $jumlah = 0;
     Pesanan::query()
         ->where(fn ($q) => $q
-            ->where(fn ($q) => $q->where('status_pesanan', Pesanan::MENCARI_TEKNISI)->whereNotNull('pencarian_dimulai_pada'))
-            ->orWhereIn('status_pesanan', [Pesanan::MENUNGGU_PERSETUJUAN_BIAYA, Pesanan::MENUNGGU_PEMBAYARAN])
+            // Mencari teknisi, termasuk yang biaya awalnya belum dibayar.
+            ->whereIn('status_pesanan', [Pesanan::MENCARI_TEKNISI, Pesanan::MENUNGGU_PERSETUJUAN_BIAYA, Pesanan::MENUNGGU_PEMBAYARAN])
             // Pesanan terjadwal: batas konfirmasi/bayar, pengingat H-1 dan 1 jam.
             ->orWhereIn('status_pesanan', Pesanan::STATUS_JADWAL))
-        ->each(function (Pesanan $p) use ($alur, &$jumlah) {
+        // eachById: status yang berubah di tengah jalan tidak membuat baris terlewat.
+        ->eachById(function (Pesanan $p) use ($alur, &$jumlah) {
             $alur->perbarui($p);
             $jumlah++;
         });

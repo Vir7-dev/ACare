@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\Log;
  * Satu baris `pembayaran` bisa dibuatkan beberapa payment request (misal
  * pelanggan ganti metode). Semuanya membawa reference_id yang sama
  * (`pembayaran-{id}`), jadi webhook dari payment request lama tetap
- * dikenali. Status lunas hanya dipercaya dari Xendit (webhook atau
+ * dikenali; bila dua-duanya dibayar, yang kedua dicatat sebagai dana
+ * tertahan untuk refund. Status lunas hanya dipercaya dari Xendit (webhook atau
  * pemeriksaan status ke Xendit), tidak pernah dari aplikasi.
  */
 class Xendit
@@ -116,7 +117,7 @@ class Xendit
         ]);
 
         if (($hasil['status'] ?? null) === 'SUCCEEDED') {
-            $this->alur->pembayaranBerhasil($pembayaran, $metode);
+            $this->alur->pembayaranBerhasil($pembayaran, $metode, $hasil['payment_request_id']);
         }
 
         return $pembayaran->refresh();
@@ -143,7 +144,7 @@ class Xendit
         }
 
         if (($hasil['status'] ?? null) === 'SUCCEEDED') {
-            $this->alur->pembayaranBerhasil($pembayaran, $hasil['channel_code'] ?? null);
+            $this->alur->pembayaranBerhasil($pembayaran, $hasil['channel_code'] ?? null, $pembayaran->referensi_transaksi);
         }
     }
 
@@ -190,7 +191,7 @@ class Xendit
             return;
         }
 
-        $this->alur->pembayaranBerhasil($pembayaran, $data['channel_code'] ?? null);
+        $this->alur->pembayaranBerhasil($pembayaran, $data['channel_code'] ?? null, $data['payment_request_id'] ?? null);
     }
 
     private function cariPembayaran(array $data): ?Pembayaran

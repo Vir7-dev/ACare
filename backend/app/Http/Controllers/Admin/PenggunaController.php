@@ -24,6 +24,8 @@ class PenggunaController extends Controller
         if (! $waktu) {
             return '- 00:00';
         }
+        // Database menyimpan UTC; tampilkan dalam WIB.
+        $waktu = $waktu->copy()->timezone('Asia/Jakarta');
 
         return $waktu->day.' '.self::BULAN[$waktu->month - 1].' '.$waktu->year.' '.$waktu->format('H:i');
     }
@@ -96,13 +98,15 @@ class PenggunaController extends Controller
             }
 
             $riwayatOrder = $u->pesanan->map(function (Pesanan $p): array {
+                $waktu = $p->dibuat_pada?->copy()->timezone('Asia/Jakarta');
+
                 return [
                     'id' => $p->kode,
                     'layanan' => $p->jenis_ac
                         ? 'AC '.$p->jenis_ac.($p->pk ? ' '.$p->pk.' PK' : '')
                         : 'Layanan AC',
-                    'tgl' => $p->dibuat_pada
-                        ? $p->dibuat_pada->day.' '.self::BULAN[$p->dibuat_pada->month - 1].' '.$p->dibuat_pada->year
+                    'tgl' => $waktu
+                        ? $waktu->day.' '.self::BULAN[$waktu->month - 1].' '.$waktu->year
                         : '-',
                     'biaya' => 'Rp '.number_format((float) $p->total_biaya, 0, ',', '.'),
                     'teknisi' => $p->teknisi?->pengguna?->nama ?? 'Belum ditugaskan',

@@ -104,7 +104,7 @@ class AlamatApiTest extends TestCase
         ])->assertOk()->json('data.id');
 
         $this->assertNotSame($a->id_lokasi, $baru);
-        $this->assertSoftDeleted('lokasi', ['id_lokasi' => $a->id_lokasi]);
+        $this->assertSoftDeleted('lokasi', ['id_lokasi' => $a->id_lokasi], deletedAtColumn: 'dihapus_pada');
         // Riwayat pesanan tetap menunjuk alamat lama yang isinya tidak berubah.
         $this->assertSame('Jl. Engku Putri No. 12, Batam', $pesanan->fresh()->lokasi->alamat_lengkap);
         $this->withToken($this->token)->getJson('/api/alamat')->assertJsonCount(1, 'data')
@@ -126,7 +126,7 @@ class AlamatApiTest extends TestCase
 
         $this->withToken($this->token)->deleteJson("/api/alamat/{$a->id_lokasi}")->assertOk();
 
-        $this->assertSoftDeleted('lokasi', ['id_lokasi' => $a->id_lokasi]);
+        $this->assertSoftDeleted('lokasi', ['id_lokasi' => $a->id_lokasi], deletedAtColumn: 'dihapus_pada');
         $this->withToken($this->token)->getJson('/api/alamat')->assertJsonCount(0, 'data');
     }
 

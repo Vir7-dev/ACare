@@ -12,7 +12,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Pengajuan refund pelanggan untuk pesanan batal yang dananya tertahan.
+ * Pengajuan refund pelanggan untuk pesanan yang sudah berakhir dan punya
+ * dana tertahan: pesanan batal, tagihan terbayar dua kali, atau biaya
+ * perbaikan yang dibayar setelah batas waktunya.
  * Diproses manual oleh Admin (halaman Pencairan & Refund); setelah
  * "Selesai Ditransfer" pembayaran berubah menjadi `dikembalikan`.
  */
@@ -37,13 +39,15 @@ class RefundController extends Controller
                 ->whereKey($id)->lockForUpdate()->firstOrFail();
 
             $tertahan = $pesanan->pembayaran()->where('status_pembayaran', Pembayaran::TERTAHAN)->sum('jumlah_bayar');
-            if ($pesanan->status_pesanan !== Pesanan::DIBATALKAN || $tertahan <= 0) {
+            if (! in_array($pesanan->status_pesanan, [Pesanan::DIBATALKAN, Pesanan::SELESAI], true) || $tertahan <= 0) {
                 return response()->json([
-                    'message' => 'Refund hanya untuk pesanan batal yang dananya tertahan.',
+                    'message' => 'Refund hanya untuk pesanan yang sudah berakhir dan dananya tertahan.',
                     'kode' => 'tidak_bisa_refund',
                 ], 409);
             }
-            if ($pesanan->refund()->where('status', '!=', 'ditolak')->exists()) {
+            // Refund yang sudah ditransfer tidak menghalangi: dana yang masih
+            // tertahan setelahnya berasal dari pembayaran yang datang belakangan.
+            if ($pesanan->refund()->whereNotIn('status', ['ditolak', 'selesai_ditransfer'])->exists()) {
                 return response()->json([
                     'message' => 'Refund untuk pesanan ini sudah diajukan.',
                     'kode' => 'refund_sudah_diajukan',
@@ -58,7 +62,8 @@ class RefundController extends Controller
                 'nama_bank' => trim($data['nama_bank']),
                 'no_rekening' => $data['no_rekening'],
                 'atas_nama' => trim($data['atas_nama']),
-                'alasan' => trim((string) ($data['alasan'] ?? '')) ?: $pesanan->alasan_pembatalan,
+                'alasan' => trim((string) ($data['alasan'] ?? ''))
+                    ?: ($pesanan->alasan_pembatalan ?? 'Kelebihan pembayaran'),
             ]);
 
             return new PesananResource($pesanan->refresh()->load(PesananController::RELASI));

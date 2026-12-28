@@ -31,6 +31,13 @@ class EmailTesTest extends TestCase
         Mail::assertNothingSent();
     }
 
+    public function test_email_lewat_brevo_dikirim_dengan_https(): void
+    {
+        config(['services.brevo.key' => 'kunci-tiruan', 'mail.default' => 'brevo']);
+
+        $this->assertSame('brevo+api://api.brevo.com', (string) Mail::mailer('brevo')->getSymfonyTransport());
+    }
+
     public function test_isi_email_memuat_nama_dan_pesan(): void
     {
         $html = (new NotifikasiAcareMail('Dina', 'Kode verifikasi Anda 123456.'))->render();

@@ -1336,14 +1336,15 @@ class ServerPalsu {
       final tertahan = (p['pembayaran'] as List)
           .where((b) => b['status'] == 'tertahan')
           .fold<int>(0, (a, b) => a + (b['jumlah'] as int));
-      if (p['status'] != 'dibatalkan' || tertahan <= 0) {
+      if (!{'dibatalkan', 'selesai'}.contains(p['status']) || tertahan <= 0) {
         return _json(409, {
-          'message': 'Refund hanya untuk pesanan batal yang dananya tertahan.',
+          'message': 'Refund hanya untuk pesanan yang sudah berakhir dan dananya tertahan.',
           'kode': 'tidak_bisa_refund',
         });
       }
       final lama = p['refund'] as Map?;
-      if (lama != null && lama['status'] != 'ditolak') {
+      if (lama != null &&
+          !{'ditolak', 'selesai_ditransfer'}.contains(lama['status'])) {
         return _json(409, {
           'message': 'Refund untuk pesanan ini sudah diajukan.',
           'kode': 'refund_sudah_diajukan',

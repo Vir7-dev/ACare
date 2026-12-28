@@ -69,6 +69,54 @@ class PesananCard extends StatelessWidget {
     );
   }
 
+  /// Refund yang sudah ditransfer tidak menghalangi: dana yang masih
+  /// tertahan setelahnya berasal dari pembayaran yang datang belakangan.
+  bool _bisaAjukanRefund(PengajuanRefund? refund) =>
+      pesanan.nominalTertahan > 0 &&
+      (refund == null ||
+          refund.bisaDiajukanUlang ||
+          refund.status == StatusRefund.selesai);
+
+  /// Pesanan selesai yang kelebihan bayar (misal QRIS dan VA dua-duanya
+  /// dibayar): kelebihannya bisa direfund.
+  Widget _refundPesananSelesai(BuildContext context) {
+    return ValueListenableBuilder<Map<String, PengajuanRefund>>(
+      valueListenable: RefundService.instance.pengajuan,
+      builder: (context, _, _) {
+        final refund = RefundService.instance.untuk(pesanan.kode);
+        if (refund == null && pesanan.nominalTertahan == 0) {
+          return const SizedBox.shrink();
+        }
+        return Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  refund != null
+                      ? 'Refund: ${refund.status.label}'
+                      : 'Kelebihan bayar ${rupiah(pesanan.nominalTertahan)}',
+                  style: const TextStyle(
+                    color: AppColors.kuning,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+              if (_bisaAjukanRefund(refund))
+                OutlinedButton(
+                  style: _outlineStyle,
+                  onPressed: () =>
+                      _buka(context, AjukanRefundPage(pesanan: pesanan)),
+                  child: const Text('Ajukan Refund'),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Widget _badge(bool selesai) {
     final warna = selesai ? AppColors.hijau : AppColors.merah;
     final bg = selesai ? AppColors.hijauMuda : AppColors.merahMuda;
@@ -277,6 +325,7 @@ class PesananCard extends StatelessWidget {
                 ),
               ],
             ),
+            _refundPesananSelesai(context),
           ] else
             // Pesanan dibatalkan: biaya awal tertahan sampai refund diajukan
             // dan ditransfer manual oleh Admin.
@@ -287,7 +336,7 @@ class PesananCard extends StatelessWidget {
                 final status = refund != null
                     ? 'Refund: ${refund.status.label}'
                     : pesanan.danaTertahan
-                    ? 'Dana tertahan ${rupiah.format(pesanan.totalBiaya)}'
+                    ? 'Dana tertahan ${rupiah.format(pesanan.nominalTertahan)}'
                     : 'Belum ada pembayaran';
                 final warna = refund?.status == StatusRefund.selesai
                     ? AppColors.hijau
@@ -322,8 +371,7 @@ class PesananCard extends StatelessWidget {
                             child: const Text('Detail Pembatalan'),
                           ),
                         ),
-                        if ((refund == null || refund.bisaDiajukanUlang) &&
-                            pesanan.danaTertahan) ...[
+                        if (_bisaAjukanRefund(refund)) ...[
                           const SizedBox(width: 8),
                           Expanded(
                             child: FilledButton(

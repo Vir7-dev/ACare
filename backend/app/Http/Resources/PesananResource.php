@@ -7,6 +7,7 @@ use App\Models\Pembayaran;
 use App\Models\Pesanan;
 use App\Services\Rute;
 use App\Services\Xendit;
+use App\Support\ModeDemo;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -81,8 +82,8 @@ class PesananResource extends JsonResource
                 'dibayar_pada' => $p->waktu_pembayaran?->toIso8601String(),
                 'instruksi' => $this->instruksi($p),
             ])->values(),
-            // Tombol "simulasikan lunas" hanya untuk pengembangan.
-            'bisa_simulasi_bayar' => app()->environment(['local', 'testing']),
+            // Tombol "simulasikan lunas" hanya untuk mode demo.
+            'bisa_simulasi_bayar' => ModeDemo::bisaSimulasiBayar(),
             'teknisi' => $teknisi ? [
                 'id' => $teknisi->id_pengguna,
                 'nama' => $teknisi->pengguna?->nama,
