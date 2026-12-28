@@ -126,7 +126,7 @@ class AutentikasiController extends Controller
 
         if (! $pengguna->isAktif()) {
             return $this->tolak(403, 'akun_diblokir',
-                'Akun Anda diblokir. Hubungi Pusat Bantuan ACare.');
+                'Akun Anda diblokir.'.($pengguna->alasan_blokir ? ' Alasan: '.$pengguna->alasan_blokir : ' Hubungi Admin ACare.'));
         }
 
         if ($pengguna->role === Pengguna::ROLE_TEKNISI) {
@@ -139,7 +139,7 @@ class AutentikasiController extends Controller
 
             if (! $teknisi?->isTerverifikasi()) {
                 return $this->tolak(403, 'belum_terverifikasi',
-                    'Akun Anda belum diverifikasi oleh Admin. Kami akan mengirim notifikasi '
+                    'Akun Anda belum diverifikasi oleh Admin. Kami akan mengirim email '
                     .'setelah dokumen Anda selesai diperiksa.');
             }
         }

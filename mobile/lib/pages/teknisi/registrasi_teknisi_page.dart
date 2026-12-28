@@ -177,7 +177,7 @@ class _RegistrasiTeknisiPageState extends State<RegistrasiTeknisiPage>
         title: const Text('Pendaftaran berhasil'),
         content: const Text(
           'Akun Anda menunggu verifikasi Admin. Kami akan mengirim '
-          'notifikasi setelah dokumen Anda selesai diperiksa, biasanya '
+          'email setelah dokumen Anda selesai diperiksa, biasanya '
           'dalam 1x24 jam.',
         ),
         actions: [

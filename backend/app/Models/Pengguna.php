@@ -36,6 +36,7 @@ class Pengguna extends Authenticatable
 
     protected $fillable = [
         'nama', 'email', 'no_telepon', 'kata_sandi', 'role', 'foto_profil', 'status_akun',
+        'alasan_blokir', 'diblokir_pada',
     ];
 
     protected $hidden = ['kata_sandi'];
@@ -45,6 +46,7 @@ class Pengguna extends Authenticatable
         return [
             'kata_sandi' => 'hashed',
             'dibuat_pada' => 'datetime',
+            'diblokir_pada' => 'datetime',
         ];
     }
 
