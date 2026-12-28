@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\DetailPesanan;
 use App\Models\Pembayaran;
 use App\Models\Pendapatan;
 use App\Models\Pesanan;
@@ -325,8 +324,8 @@ class AlurPesanan
     {
         $pesanan->update(['status_pesanan' => Pesanan::SELESAI, 'selesai_pada' => now()]);
 
-        $layanan = $pesanan->detail()->where('jenis_item', DetailPesanan::JENIS_LAYANAN)->first()?->layanan;
-        $persen = (float) ($layanan?->persentase_platform ?? 10);
+        // Persentase saat pesanan dibuat, bukan persentase layanan sekarang.
+        $persen = (float) $pesanan->persentase_platform;
 
         Pendapatan::query()->firstOrCreate(
             ['id_pesanan' => $pesanan->id_pesanan],

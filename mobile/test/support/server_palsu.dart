@@ -352,6 +352,7 @@ class ServerPalsu {
       'merek': p['merek'],
       'unit': p['unit'],
       'biaya_awal': ((biaya['rincian'] as List).first as Map)['subtotal'],
+      'persentase_platform': p['persentase_platform'] ?? 10,
       'detail_layanan': p['detail_layanan'],
       'catatan': p['catatan'],
       'pelanggan': {

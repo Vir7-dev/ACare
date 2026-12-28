@@ -102,7 +102,7 @@ class _UploadBuktiPageState extends State<UploadBuktiPage> {
   Widget build(BuildContext context) {
     final kerja = TeknisiService.instance.pekerjaan.value;
     final total = kerja?.totalTagihan ?? 0;
-    final komisi = TeknisiService.hitungKomisi(total);
+    final komisi = kerja?.pesanan.hitungKomisi(total) ?? 0;
 
     return Scaffold(
       backgroundColor: AppColors.latar,
@@ -274,8 +274,8 @@ class _UploadBuktiPageState extends State<UploadBuktiPage> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Komisi ${rupiah(komisi)} masuk ke dompet setelah pembayaran '
-              'pelanggan lunas.',
+              'Komisi ${rupiah(komisi)} langsung masuk ke dompet setelah '
+              'pesanan diselesaikan.',
               style: _kecil,
             ),
           ],

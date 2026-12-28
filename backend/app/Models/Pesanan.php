@@ -126,13 +126,14 @@ class Pesanan extends Model
     protected $attributes = [
         'status_pesanan' => self::MENCARI_TEKNISI,
         'total_biaya' => 0,
+        'persentase_platform' => 10,
     ];
 
     protected $fillable = [
         'id_pelanggan', 'id_teknisi', 'id_teknisi_ditawari', 'jenis_pesanan', 'id_pesanan_asal',
         'batas_konfirmasi', 'batas_bayar', 'dikonfirmasi_pada', 'pengingat_h1_pada', 'pengingat_1jam_pada', 'pencarian_dimulai_pada', 'id_lokasi', 'detail_lokasi', 'jadwal_service', 'jenis_ac', 'pk',
         'merek', 'unit_ac', 'detail_layanan',
-        'catatan_pelanggan', 'catatan_biaya', 'catatan_pengerjaan', 'status_pesanan', 'total_biaya',
+        'catatan_pelanggan', 'catatan_biaya', 'catatan_pengerjaan', 'status_pesanan', 'total_biaya', 'persentase_platform',
         'status_biaya', 'batas_tawaran', 'teknisi_menolak', 'batas_persetujuan_biaya',
         'biaya_ditanggapi_pada', 'alasan_pembatalan',
         'diterima_pada', 'tiba_pada', 'pengecekan_pada', 'dikerjakan_pada',
@@ -149,6 +150,8 @@ class Pesanan extends Model
             'unit_ac' => 'array',
             'pk' => 'decimal:1',
             'total_biaya' => 'decimal:2',
+            // Potongan platform, dikunci dari layanan saat pesanan dibuat.
+            'persentase_platform' => 'decimal:2',
             'batas_tawaran' => 'datetime',
             'pencarian_dimulai_pada' => 'datetime',
             'teknisi_menolak' => 'array',

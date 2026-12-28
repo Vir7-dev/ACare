@@ -493,6 +493,53 @@ class AlurTeknisiApiTest extends TestCase
         $this->assertCount(3, Pesanan::find($id)->fotoBukti);
     }
 
+    public function test_persentase_potongan_dikunci_saat_pesanan_dibuat(): void
+    {
+        $a = $this->teknisi('andi', 1.135, 104.045);
+        $lama = $this->pesanDanBayar();
+
+        // Admin mengubah persentase saat pesanan lama masih berjalan.
+        Layanan::where('nama_layanan', 'Service AC')->update(['persentase_platform' => 12.5]);
+
+        $this->sampaiPengecekan($a, $lama);
+        $this->sebagai($a)->getJson('/api/teknisi/pekerjaan')
+            ->assertJsonPath('data.persentase_platform', fn ($v) => (float) $v === 10.0);
+        $this->sebagai($a)->postJson("/api/teknisi/pekerjaan/{$lama}/tanpa-biaya")->assertOk();
+        $this->selesaikan($a, $lama)->assertOk();
+
+        $p = Pendapatan::where('id_pesanan', $lama)->first();
+        $this->assertSame(10.0, (float) $p->persentase_platform);
+        $this->assertSame(90000.0, (float) $p->pendapatan_teknisi);
+
+        // Pesanan baru memakai persentase baru.
+        $baru = $this->pesanDanBayar();
+        $this->sampaiPengecekan($a, $baru);
+        $this->sebagai($a)->getJson('/api/teknisi/pekerjaan')
+            ->assertJsonPath('data.persentase_platform', 12.5);
+        $this->sebagai($a)->postJson("/api/teknisi/pekerjaan/{$baru}/tanpa-biaya")->assertOk();
+        $this->selesaikan($a, $baru)->assertOk();
+        $this->assertSame(87500.0, (float) Pendapatan::where('id_pesanan', $baru)->value('pendapatan_teknisi'));
+    }
+
+    public function test_migrasi_mengisi_persentase_pesanan_lama(): void
+    {
+        $a = $this->teknisi('andi', 1.135, 104.045);
+        $selesai = $this->pesanDanBayar();
+        $this->sampaiPengecekan($a, $selesai);
+        $this->sebagai($a)->postJson("/api/teknisi/pekerjaan/{$selesai}/tanpa-biaya")->assertOk();
+        $this->selesaikan($a, $selesai)->assertOk();
+        $berjalan = $this->pesanDanBayar();
+        Layanan::where('nama_layanan', 'Service AC')->update(['persentase_platform' => 15]);
+
+        $migrasi = require database_path('migrations/2026_12_28_000001_kunci_persentase_platform_pesanan.php');
+        $migrasi->down();
+        $migrasi->up();
+
+        // Selesai: dari pendapatan. Masih berjalan: dari layanan saat migrasi.
+        $this->assertSame(10.0, (float) Pesanan::find($selesai)->persentase_platform);
+        $this->assertSame(15.0, (float) Pesanan::find($berjalan)->persentase_platform);
+    }
+
     public function test_biaya_tidak_ditanggapi_5_menit_dianggap_ditolak(): void
     {
         $a = $this->teknisi('andi', 1.135, 104.045);

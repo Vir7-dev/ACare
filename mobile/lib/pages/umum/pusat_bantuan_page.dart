@@ -85,7 +85,8 @@ class PusatBantuanPage extends StatefulWidget {
     Faq(
       'Bagaimana pendapatan dihitung?',
       'Pendapatan = total yang dibayar pelanggan dikurangi potongan '
-          'platform (10%). Saldo masuk setelah pelanggan melunasi tagihan.',
+          'platform (umumnya 10%, bisa diubah Admin untuk pesanan baru). '
+          'Saldo masuk begitu pesanan selesai.',
     ),
     Faq(
       'Bagaimana cara mencairkan saldo?',

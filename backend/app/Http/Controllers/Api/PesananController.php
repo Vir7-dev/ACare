@@ -163,6 +163,7 @@ class PesananController extends Controller
                 'unit_ac' => $unit,
                 'detail_layanan' => $request->detailLayanan() ?: null,
                 'catatan_pelanggan' => $request->validated('catatan'),
+                'persentase_platform' => $layanan->persentase_platform,
             ]);
 
             $pesanan->detail()->create([

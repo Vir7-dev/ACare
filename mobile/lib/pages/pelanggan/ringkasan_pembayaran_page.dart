@@ -216,7 +216,7 @@ class _RingkasanPembayaranPageState extends State<RingkasanPembayaranPage> {
           Text(
             'Teknisi dicari setelah biaya awal dibayar. Jika ada perbaikan '
             'tambahan, rinciannya dikirim untuk Anda setujui dan dibayar '
-            'setelah pekerjaan selesai.',
+            'sebelum perbaikan dimulai.',
             style: GoogleFonts.plusJakartaSans(
               fontSize: 11,
               color: AppColors.teksSamar,

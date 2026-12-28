@@ -198,6 +198,16 @@ class JadwalServisApiTest extends TestCase
         $this->sebagai($this->andi)->postJson("/api/teknisi/pekerjaan/{$id}/tiba")->assertOk();
     }
 
+    public function test_jadwal_memakai_persentase_potongan_saat_diajukan(): void
+    {
+        Layanan::where('nama_layanan', 'Cuci AC')->update(['persentase_platform' => 12.5]);
+        $jadwal = now('Asia/Jakarta')->addDays(3)->setTime(10, 0)->format('Y-m-d H:i');
+        $id = $this->ajukan($jadwal)->assertCreated()->json('data.id');
+        Layanan::where('nama_layanan', 'Cuci AC')->update(['persentase_platform' => 20]);
+
+        $this->assertSame(12.5, (float) Pesanan::find($id)->persentase_platform);
+    }
+
     public function test_aturan_jadwal_dan_pesanan_asal(): void
     {
         $this->ajukan('2026-12-03 15:00')->assertStatus(422)->assertJsonPath('kode', 'jadwal_tidak_valid')
