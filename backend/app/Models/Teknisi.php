@@ -25,6 +25,7 @@ class Teknisi extends Model
     protected function casts(): array
     {
         return [
+            'no_rekening' => 'encrypted', 
             'latitude' => 'decimal:7',
             'longitude' => 'decimal:7',
             'lokasi_diperbarui_pada' => 'datetime',

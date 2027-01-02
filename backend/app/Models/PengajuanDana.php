@@ -34,6 +34,7 @@ class PengajuanDana extends Model
     protected function casts(): array
     {
         return [
+            'no_rekening' => 'encrypted',
             'nominal' => 'decimal:2',
             'diproses_pada' => 'datetime',
         ];
